@@ -1,0 +1,40 @@
+# Monthly: download the OPDI (EUROCONTROL) flight lists, rebuild the Europe data and the site.
+# OPDI publishes a month some days after it ends; this job runs on the 5th and on demand.
+name: OPDI monthly
+on:
+  schedule:
+    - cron: "0 5 5 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: site-build
+  cancel-in-progress: false
+jobs:
+  monthly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install duckdb && npm install -g @malloydata/malloyyo
+      - name: Download every OPDI month since Jan 2022
+        run: |
+          months=$(python3 -c "import datetime as d; t=d.date.today(); print(' '.join(f'{y}{m:02d}' for y in range(2022, t.year+1) for m in range(1,13) if (y,m) < (t.year,t.month)))")
+          bash scripts/download_data.sh $months
+      - name: Rebuild Europe flights
+        run: cd scripts && python3 build_europe.py
+      - name: Rebuild site data and site
+        run: bash scripts/build_site.sh europe
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || git commit -m "Monthly OPDI update $(date -u +%F)"
+          git push

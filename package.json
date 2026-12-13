@@ -1,0 +1,15 @@
+{
+  "name": "travel-dashboard",
+  "private": true,
+  "description": "Private jet travel in Europe and the US: a Malloy dashboard built with malloyyo.",
+  "scripts": {
+    "dev": "malloyyo dashboard dev",
+    "lint": "malloyyo lint"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.2",
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1",
+    "world-atlas": "^2.0.2"
+  }
+}

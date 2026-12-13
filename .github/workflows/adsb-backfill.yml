@@ -1,0 +1,84 @@
+# Backfill: process the latest N days of adsb.lol open data (default 365) in parallel jobs.
+# Each job uploads a parquet artifact; the last job stores every day file as an asset of
+# the "adsb-days" release in this repo (artifacts expire, release assets do not).
+name: adsb.lol backfill
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many days back from yesterday"
+        default: "365"
+      chunks:
+        description: "Parallel jobs (GitHub Free allows 20 at once)"
+        default: "20"
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/adsb_plan.py --last-days "${{ inputs.days }}" --out plan.json --chunks "${{ inputs.chunks }}" --matrix matrix.json
+          echo "matrix=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adsb-plan
+          path: plan.json
+
+  process:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install duckdb
+      - uses: actions/download-artifact@v4
+        with:
+          name: adsb-plan
+      - name: Process days
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          for day in $(echo "${{ matrix.days }}" | tr ',' ' '); do
+            python3 scripts/adsb_day.py "$day" out --plan plan.json || echo "::warning::$day failed"
+          done
+          ls out/*.parquet | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adsb-chunk-${{ matrix.chunk }}
+          path: out/adsb_*.parquet
+          retention-days: 30
+
+  store:
+    needs: process
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: adsb-chunk-*
+          path: days
+          merge-multiple: true
+      - name: Upload day files to the adsb-days release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls days | wc -l
+          gh release view adsb-days >/dev/null 2>&1 || gh release create adsb-days --title "adsb.lol private jet flights, one file per day" \
+            --notes "Made by scripts/adsb_day.py from adsb.lol open historical data (ODbL 1.0). Used by the dashboard build."
+          gh release upload adsb-days days/*.parquet --clobber

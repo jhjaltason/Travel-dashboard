@@ -1,0 +1,23 @@
+pattern,reason
+UNITED STATES%,US government (Air Force, Army, Navy, agencies)
+U S %,US government
+%AIR FORCE%,military
+%NAVY%,military
+%ARMY%,military
+%NATIONAL GUARD%,military
+%COAST GUARD%,state operator
+%DEPARTMENT OF%,government department
+%DEPT OF%,government department
+%FEDERAL%,federal agency
+FAA%,Federal Aviation Administration
+%NASA%,space agency
+%CUSTOMS%,customs and border protection
+%POLICE%,police
+%SHERIFF%,police
+STATE OF %,state government
+COMMONWEALTH OF %,state government
+%GOVERNMENT%,government
+%MINISTRY%,government
+%AIR AMBULANCE%,air ambulance (also excluded in the OPDI filter)
+%MEDEVAC%,air ambulance
+%FLIGHT SCHOOL%,training (also excluded in the OPDI filter)

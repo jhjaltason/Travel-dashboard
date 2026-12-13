@@ -60,12 +60,25 @@ def create_private_jet_view(con: duckdb.DuckDBPyConnection, flight_list: str) ->
     con.execute(
         f"""
         CREATE OR REPLACE VIEW flights AS
-        WITH base AS (
+        WITH raw AS (
+          -- OPDI months differ: up to 2025-08 dates are TIMESTAMP and id is
+          -- unsigned; from 2025-09 dates are text; from 2025-12 id is signed.
+          -- Read by column name and make every month look the same.
+          -- Some OPDI months hold exact copies of the same flight (2023-09 has
+          -- 172,603 extra rows), so keep one row per id.
+          SELECT DISTINCT ON (id) CAST(id AS VARCHAR) AS id, icao24, flt_id,
+            CAST(dof AS TIMESTAMP) AS dof, adep, ades, adep_p, ades_p,
+            registration, model, typecode, icao_aircraft_class, icao_operator,
+            CAST(first_seen AS TIMESTAMP) AS first_seen,
+            CAST(last_seen AS TIMESTAMP) AS last_seen, version
+          FROM read_parquet({sql_literal(flight_list)}, union_by_name = true)
+        ), base AS (
           SELECT *,
             trim(flt_id) AS callsign,
             replace(trim(flt_id), '-', '') = replace(registration, '-', '') AS tail_callsign,
-            regexp_full_match(trim(flt_id), '[A-Z]{3}[0-9][0-9A-Z]{0,3}') AS operator_callsign
-          FROM read_parquet({sql_literal(flight_list)})
+            -- doubled braces: this is a Python f-string
+            regexp_full_match(trim(flt_id), '[A-Z]{{3}}[0-9][0-9A-Z]{{0,3}}') AS operator_callsign
+          FROM raw
         ), ops AS (
           SELECT *,
             CASE WHEN operator_callsign AND NOT coalesce(tail_callsign, false)

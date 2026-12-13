@@ -1,0 +1,9 @@
+##! experimental.givens
+// The dashboard filters. Declared once here; each dashboard applies them in its own `where:`.
+// The destination detail page is opened with METRO (the metro area) and REGION (Europe or US).
+
+given:
+  # label="Region"
+  REGION :: filter<string> is f''
+  # label="Destination"
+  METRO :: filter<string> is f''

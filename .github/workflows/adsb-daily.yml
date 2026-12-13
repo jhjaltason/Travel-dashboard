@@ -1,0 +1,56 @@
+# Daily: process yesterday's adsb.lol release (and the day before, in case it came late),
+# add it to the adsb-days release, combine all days, rebuild the site data and the site.
+name: adsb.lol daily
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: site-build
+  cancel-in-progress: false
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install duckdb && npm install -g @malloydata/malloyyo
+      - name: Process yesterday and the day before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p days new
+          gh release download adsb-days --pattern 'adsb_*.parquet' --dir days || true
+          for n in 1 2; do
+            day=$(date -u -d "-$n day" +%F)
+            if [ ! -f "days/adsb_$day.parquet" ]; then
+              python3 scripts/adsb_day.py "$day" new || echo "::warning::$day not processed"
+            fi
+          done
+          if ls new/adsb_*.parquet >/dev/null 2>&1; then
+            gh release upload adsb-days new/adsb_*.parquet --clobber
+            cp new/adsb_*.parquet days/
+          fi
+      - name: Combine the latest 365 days
+        run: |
+          cutoff=$(date -u -d "-366 day" +%F)
+          for f in days/adsb_*.parquet; do d=$(basename "$f" .parquet); d=${d#adsb_}; [[ "$d" < "$cutoff" ]] && rm "$f"; done
+          mkdir -p data
+          python3 scripts/adsb_combine.py days docs/data/airports.parquet data/adsb_flights.parquet
+      - name: Rebuild site data and site
+        run: bash scripts/build_site.sh adsb
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || git commit -m "Daily adsb.lol update $(date -u +%F)"
+          git push

@@ -1,0 +1,309 @@
+region,airport_code,metro_area,metro_type,airport_name
+Europe,EGGW,London,business,London Luton
+Europe,EGLF,London,business,Farnborough
+Europe,EGKB,London,business,Biggin Hill
+Europe,EGSS,London,business,London Stansted
+Europe,EGLC,London,business,London City
+Europe,EGWU,London,business,RAF Northolt
+Europe,EGLL,London,business,London Heathrow
+Europe,EGMC,London,business,London Southend
+Europe,EGTF,London,business,Fairoaks
+Europe,EGKK,London,business,London Gatwick
+Europe,EGTK,Oxford,business,London Oxford
+Europe,LFPB,Paris,business,Paris Le Bourget
+Europe,LFPG,Paris,business,Paris Charles de Gaulle
+Europe,LFPO,Paris,business,Paris Orly
+Europe,LFPN,Paris,business,Toussus-le-Noble
+Europe,LFPT,Paris,business,Pontoise
+Europe,LFMN,Côte d'Azur,leisure,Nice
+Europe,LFMD,Côte d'Azur,leisure,Cannes Mandelieu
+Europe,LFTZ,Saint-Tropez,leisure,La Môle Saint-Tropez
+Europe,LFTH,Saint-Tropez,leisure,Toulon-Hyères
+Europe,LFMQ,Saint-Tropez,leisure,Le Castellet
+Europe,LFMV,Provence,leisure,Avignon
+Europe,LFML,Marseille,business,Marseille Provence
+Europe,LFLB,French Alps,leisure,Chambéry
+Europe,LFLJ,French Alps,leisure,Courchevel
+Europe,LFLS,French Alps,leisure,Grenoble
+Europe,LFLP,French Alps,leisure,Annecy
+Europe,LFHM,French Alps,leisure,Megève
+Europe,LFBZ,Biarritz,leisure,Biarritz
+Europe,LFRG,Deauville,leisure,Deauville
+Europe,LFKF,Corsica,leisure,Figari
+Europe,LFKJ,Corsica,leisure,Ajaccio
+Europe,LFKC,Corsica,leisure,Calvi
+Europe,LFKB,Corsica,leisure,Bastia
+Europe,LFLY,Lyon,business,Lyon Bron
+Europe,LFLL,Lyon,business,Lyon Saint-Exupéry
+Europe,LFBD,Bordeaux,business,Bordeaux
+Europe,LFBO,Toulouse,business,Toulouse
+Europe,LFSB,Basel,business,EuroAirport Basel-Mulhouse
+Europe,LSGG,Geneva,business,Geneva
+Europe,LSZH,Zürich,business,Zürich
+Europe,LSZS,St. Moritz,leisure,Samedan (Engadin)
+Europe,LSGK,Gstaad,leisure,Saanen
+Europe,LSGS,Sion (Verbier & Crans-Montana),leisure,Sion
+Europe,LSZA,Lugano,business,Lugano
+Europe,LSZB,Bern,business,Bern
+Europe,LIML,Milan,business,Milan Linate
+Europe,LIMC,Milan,business,Milan Malpensa
+Europe,LIME,Milan,business,Bergamo
+Europe,LIRA,Rome,business,Rome Ciampino
+Europe,LIRF,Rome,business,Rome Fiumicino
+Europe,LIRU,Rome,business,Rome Urbe
+Europe,LIPZ,Venice,leisure,Venice Marco Polo
+Europe,LIPH,Venice,leisure,Treviso
+Europe,LIRQ,Tuscany,leisure,Florence
+Europe,LIRP,Tuscany,leisure,Pisa
+Europe,LIEO,Sardinia (Costa Smeralda),leisure,Olbia
+Europe,LIEE,Sardinia South,leisure,Cagliari
+Europe,LIRN,Amalfi Coast & Capri,leisure,Naples
+Europe,LIRI,Amalfi Coast & Capri,leisure,Salerno
+Europe,LICC,Sicily,leisure,Catania
+Europe,LICJ,Sicily,leisure,Palermo
+Europe,LICT,Sicily,leisure,Trapani
+Europe,LIBD,Puglia,leisure,Bari
+Europe,LIBR,Puglia,leisure,Brindisi
+Europe,LIPX,Verona & Lake Garda,leisure,Verona
+Europe,LIPO,Verona & Lake Garda,leisure,Brescia Montichiari
+Europe,LIMF,Turin,business,Turin
+Europe,LIPE,Bologna,business,Bologna
+Europe,LIMJ,Genoa & Portofino,leisure,Genoa
+Europe,LEMD,Madrid,business,Madrid Barajas
+Europe,LECU,Madrid,business,Madrid Cuatro Vientos
+Europe,LETO,Madrid,business,Madrid Torrejón
+Europe,LEBL,Barcelona,business,Barcelona El Prat
+Europe,LEGE,Costa Brava,leisure,Girona
+Europe,LEIB,Ibiza,leisure,Ibiza
+Europe,LEPA,Mallorca,leisure,Palma de Mallorca
+Europe,LEMH,Menorca,leisure,Menorca
+Europe,LEMG,Marbella & Costa del Sol,leisure,Málaga
+Europe,LXGB,Marbella & Costa del Sol,leisure,Gibraltar
+Europe,LEZL,Seville,business,Seville
+Europe,LEVC,Valencia,business,Valencia
+Europe,LPFR,Algarve,leisure,Faro
+Europe,LPPT,Lisbon,business,Lisbon
+Europe,LPCS,Lisbon,business,Cascais
+Europe,LPPR,Porto,business,Porto
+Europe,LGAV,Athens,business,Athens
+Europe,LGMK,Mykonos,leisure,Mykonos
+Europe,LGSR,Santorini,leisure,Santorini
+Europe,LGKR,Corfu,leisure,Corfu
+Europe,LGRP,Rhodes,leisure,Rhodes
+Europe,LGIR,Crete,leisure,Heraklion
+Europe,LGSA,Crete,leisure,Chania
+Europe,LGZA,Zakynthos,leisure,Zakynthos
+Europe,LGPZ,Lefkada & Preveza,leisure,Aktion
+Europe,LTBA,Istanbul,business,Istanbul Atatürk
+Europe,LTFM,Istanbul,business,Istanbul Airport
+Europe,LTFJ,Istanbul,business,Istanbul Sabiha Gökçen
+Europe,LTFE,Bodrum,leisure,Bodrum
+Europe,LTBS,Dalaman & Göcek,leisure,Dalaman
+Europe,LTAI,Antalya,leisure,Antalya
+Europe,LDSP,Split & Dalmatia,leisure,Split
+Europe,LDDU,Dubrovnik,leisure,Dubrovnik
+Europe,LDPL,Istria,leisure,Pula
+Europe,LYTV,Tivat (Montenegro),leisure,Tivat
+Europe,LCLK,Cyprus,business,Larnaca
+Europe,LCPH,Cyprus,business,Paphos
+Europe,LMML,Malta,business,Malta
+Europe,LOWW,Vienna,business,Vienna
+Europe,LOWS,Salzburg,leisure,Salzburg
+Europe,LOWI,Innsbruck & Tyrol,leisure,Innsbruck
+Europe,EDDM,Munich,business,Munich
+Europe,EDMO,Munich,business,Oberpfaffenhofen
+Europe,EDDB,Berlin,business,Berlin Brandenburg
+Europe,EDDF,Frankfurt,business,Frankfurt
+Europe,EDFE,Frankfurt,business,Frankfurt Egelsbach
+Europe,EDDH,Hamburg,business,Hamburg
+Europe,EDDK,Cologne & Bonn,business,Cologne Bonn
+Europe,EDDL,Düsseldorf,business,Düsseldorf
+Europe,EDLN,Düsseldorf,business,Mönchengladbach
+Europe,EDDS,Stuttgart,business,Stuttgart
+Europe,EDXW,Sylt,leisure,Westerland Sylt
+Europe,EHAM,Amsterdam,business,Amsterdam Schiphol
+Europe,EHLE,Amsterdam,business,Lelystad
+Europe,EHRD,Rotterdam & The Hague,business,Rotterdam The Hague
+Europe,EBBR,Brussels,business,Brussels
+Europe,EBCI,Brussels,business,Charleroi
+Europe,EBAW,Antwerp,business,Antwerp
+Europe,ELLX,Luxembourg,business,Luxembourg
+Europe,EIDW,Dublin,business,Dublin
+Europe,EINN,Shannon,business,Shannon
+Europe,ESSB,Stockholm,business,Stockholm Bromma
+Europe,ESSA,Stockholm,business,Stockholm Arlanda
+Europe,ENGM,Oslo,business,Oslo Gardermoen
+Europe,ENTO,Oslo,business,Sandefjord Torp
+Europe,EKCH,Copenhagen,business,Copenhagen Kastrup
+Europe,EKRK,Copenhagen,business,Copenhagen Roskilde
+Europe,EFHK,Helsinki,business,Helsinki
+Europe,LKPR,Prague,business,Prague
+Europe,LKKB,Prague,business,Prague Kbely
+Europe,LHBP,Budapest,business,Budapest
+Europe,EPWA,Warsaw,business,Warsaw Chopin
+Europe,EPMO,Warsaw,business,Warsaw Modlin
+Europe,LYBE,Belgrade,business,Belgrade
+Europe,LRBS,Bucharest,business,Bucharest Băneasa
+Europe,LROP,Bucharest,business,Bucharest Otopeni
+Europe,LBSF,Sofia,business,Sofia
+Europe,LZIB,Bratislava,business,Bratislava
+Europe,UUWW,Moscow,business,Moscow Vnukovo
+Europe,UUEE,Moscow,business,Moscow Sheremetyevo
+Europe,UUDD,Moscow,business,Moscow Domodedovo
+Europe,UUMO,Moscow,business,Moscow Ostafyevo
+Europe,LLBG,Tel Aviv,business,Tel Aviv Ben Gurion
+Europe,EGJJ,Channel Islands,business,Jersey
+Europe,EGJB,Channel Islands,business,Guernsey
+Europe,EGCC,Manchester,business,Manchester
+Europe,EGPH,Edinburgh,business,Edinburgh
+Europe,EGBB,Birmingham,business,Birmingham
+Europe,GMMX,Marrakech,leisure,Marrakech
+Europe,GMMN,Casablanca,business,Casablanca
+US,TEB,New York,business,Teterboro
+US,HPN,New York,business,White Plains
+US,JFK,New York,business,New York JFK
+US,LGA,New York,business,New York LaGuardia
+US,EWR,New York,business,Newark
+US,MMU,New York,business,Morristown
+US,FRG,New York,business,Farmingdale Republic
+US,CDW,New York,business,Caldwell
+US,ISP,New York,business,Islip
+US,FOK,The Hamptons,leisure,Westhampton Beach
+US,HTO,The Hamptons,leisure,East Hampton
+US,MTP,The Hamptons,leisure,Montauk
+US,DJT,Palm Beach,leisure,Palm Beach International (was PBI)
+US,BCT,Palm Beach,leisure,Boca Raton
+US,LNA,Palm Beach,leisure,Palm Beach County Park
+US,F45,Palm Beach,leisure,North Palm Beach County
+US,OPF,Miami,leisure,Miami Opa-locka
+US,MIA,Miami,leisure,Miami International
+US,TMB,Miami,leisure,Miami Executive
+US,FLL,Fort Lauderdale,leisure,Fort Lauderdale International
+US,FXE,Fort Lauderdale,leisure,Fort Lauderdale Executive
+US,APF,Naples (Florida),leisure,Naples
+US,SRQ,Sarasota,leisure,Sarasota Bradenton
+US,SUA,Stuart & Vero Beach,leisure,Stuart
+US,VRB,Stuart & Vero Beach,leisure,Vero Beach
+US,EYW,Key West,leisure,Key West
+US,MTH,Key West,leisure,Marathon
+US,DTS,Destin & 30A,leisure,Destin Executive
+US,ECP,Destin & 30A,leisure,Northwest Florida Beaches
+US,VPS,Destin & 30A,leisure,Destin-Fort Walton Beach
+US,ORL,Orlando,business,Orlando Executive
+US,MCO,Orlando,business,Orlando International
+US,ISM,Orlando,business,Kissimmee
+US,TPA,Tampa Bay,business,Tampa
+US,PIE,Tampa Bay,business,St. Petersburg-Clearwater
+US,DAL,Dallas-Fort Worth,business,Dallas Love Field
+US,ADS,Dallas-Fort Worth,business,Addison
+US,DFW,Dallas-Fort Worth,business,Dallas-Fort Worth
+US,FTW,Dallas-Fort Worth,business,Fort Worth Meacham
+US,AFW,Dallas-Fort Worth,business,Fort Worth Alliance
+US,HOU,Houston,business,Houston Hobby
+US,SGR,Houston,business,Sugar Land
+US,IAH,Houston,business,Houston Bush
+US,CXO,Houston,business,Conroe
+US,DWH,Houston,business,David Wayne Hooks
+US,EFD,Houston,business,Ellington
+US,VNY,Los Angeles,business,Van Nuys
+US,LAX,Los Angeles,business,Los Angeles International
+US,BUR,Los Angeles,business,Burbank
+US,SMO,Los Angeles,business,Santa Monica
+US,LGB,Los Angeles,business,Long Beach
+US,TOA,Los Angeles,business,Torrance
+US,CMA,Los Angeles,business,Camarillo
+US,SNA,Orange County,business,John Wayne Orange County
+US,SAN,San Diego,business,San Diego
+US,CRQ,San Diego,business,Carlsbad
+US,MYF,San Diego,business,Montgomery-Gibbs
+US,SFO,San Francisco Bay Area,business,San Francisco
+US,OAK,San Francisco Bay Area,business,Oakland
+US,SJC,San Francisco Bay Area,business,San Jose
+US,APC,Napa & Sonoma,leisure,Napa
+US,STS,Napa & Sonoma,leisure,Santa Rosa
+US,MRY,Monterey & Pebble Beach,leisure,Monterey
+US,SBA,Santa Barbara,leisure,Santa Barbara
+US,PSP,Palm Springs,leisure,Palm Springs
+US,TRM,Palm Springs,leisure,Jacqueline Cochran (Thermal)
+US,TRK,Lake Tahoe,leisure,Truckee Tahoe
+US,TVL,Lake Tahoe,leisure,South Lake Tahoe
+US,LAS,Las Vegas,leisure,Las Vegas Harry Reid
+US,HND,Las Vegas,leisure,Henderson Executive
+US,VGT,Las Vegas,leisure,North Las Vegas
+US,SDL,Scottsdale,leisure,Scottsdale
+US,PHX,Phoenix,business,Phoenix Sky Harbor
+US,DVT,Phoenix,business,Phoenix Deer Valley
+US,IWA,Phoenix,business,Phoenix-Mesa Gateway
+US,APA,Denver,business,Centennial
+US,BJC,Denver,business,Rocky Mountain Metropolitan
+US,DEN,Denver,business,Denver International
+US,ASE,Aspen,leisure,Aspen
+US,RIL,Aspen,leisure,Rifle Garfield County
+US,EGE,Vail,leisure,Eagle County
+US,TEX,Telluride,leisure,Telluride
+US,HDN,Steamboat Springs,leisure,Yampa Valley
+US,JAC,Jackson Hole,leisure,Jackson Hole
+US,SUN,Sun Valley,leisure,Friedman Memorial (Hailey)
+US,BZN,Big Sky (Bozeman),leisure,Bozeman Yellowstone
+US,SLC,Salt Lake City & Park City,business,Salt Lake City
+US,MDW,Chicago,business,Chicago Midway
+US,PWK,Chicago,business,Chicago Executive
+US,DPA,Chicago,business,DuPage
+US,ORD,Chicago,business,Chicago O'Hare
+US,IAD,Washington DC,business,Washington Dulles
+US,DCA,Washington DC,business,Reagan National
+US,BWI,Washington DC,business,Baltimore Washington
+US,BED,Boston,business,Bedford Hanscom
+US,BOS,Boston,business,Boston Logan
+US,ACK,Nantucket & Martha's Vineyard,leisure,Nantucket
+US,MVY,Nantucket & Martha's Vineyard,leisure,Martha's Vineyard
+US,HYA,Nantucket & Martha's Vineyard,leisure,Hyannis
+US,PDK,Atlanta,business,Peachtree-DeKalb
+US,FTY,Atlanta,business,Fulton County
+US,ATL,Atlanta,business,Atlanta Hartsfield
+US,RYY,Atlanta,business,Cobb County
+US,LZU,Atlanta,business,Gwinnett County
+US,BNA,Nashville,business,Nashville
+US,JWN,Nashville,business,John C. Tune
+US,AUS,Austin,business,Austin
+US,SAT,San Antonio,business,San Antonio
+US,BFI,Seattle,business,Boeing Field
+US,SEA,Seattle,business,Seattle-Tacoma
+US,CLT,Charlotte,business,Charlotte
+US,JQF,Charlotte,business,Concord
+US,MSP,Minneapolis-St. Paul,business,Minneapolis
+US,FCM,Minneapolis-St. Paul,business,Flying Cloud
+US,STP,Minneapolis-St. Paul,business,St. Paul Downtown
+US,PTK,Detroit,business,Oakland County (Pontiac)
+US,YIP,Detroit,business,Willow Run
+US,DTW,Detroit,business,Detroit Metro
+US,SUS,St. Louis,business,Spirit of St. Louis
+US,STL,St. Louis,business,St. Louis Lambert
+US,PHL,Philadelphia,business,Philadelphia
+US,PNE,Philadelphia,business,Northeast Philadelphia
+US,MKC,Kansas City,business,Kansas City Downtown
+US,MCI,Kansas City,business,Kansas City International
+US,LUK,Cincinnati,business,Cincinnati Lunken
+US,CVG,Cincinnati,business,Cincinnati Northern Kentucky
+US,CGF,Cleveland,business,Cuyahoga County
+US,BKL,Cleveland,business,Burke Lakefront
+US,CLE,Cleveland,business,Cleveland Hopkins
+US,CMH,Columbus,business,Columbus John Glenn
+US,LCK,Columbus,business,Rickenbacker
+US,PIT,Pittsburgh,business,Pittsburgh
+US,AGC,Pittsburgh,business,Allegheny County
+US,IND,Indianapolis,business,Indianapolis
+US,TYQ,Indianapolis,business,Indianapolis Executive
+US,CHS,Charleston (SC),leisure,Charleston
+US,JZI,Charleston (SC),leisure,Charleston Executive
+US,SAV,Savannah,leisure,Savannah
+US,HXD,Hilton Head,leisure,Hilton Head
+US,SSI,Sea Island & St. Simons,leisure,McKinnon St. Simons Island
+US,AVL,Asheville,leisure,Asheville
+US,MSY,New Orleans,business,New Orleans
+US,NEW,New Orleans,business,New Orleans Lakefront
+US,OGG,Maui,leisure,Kahului
+US,KOA,Big Island (Hawaii),leisure,Kona
+US,HNL,Honolulu,leisure,Honolulu
+US,SAF,Santa Fe,leisure,Santa Fe
+US,SJU,San Juan (Puerto Rico),leisure,San Juan

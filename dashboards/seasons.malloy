@@ -1,0 +1,98 @@
+##! experimental.givens
+// Main page: when high-end travelers go where, where they come from, and what is rising.
+import "../travel.malloy"
+import "../givens.malloy"
+
+#" Season calendar: the top 15 leisure destinations per region, typical arrivals per month (2022-2025 average).
+# artifact { title="Private Jet Seasons" }
+query: calendar is destination_months -> {
+  where: kind = 'leisure'
+  group_by: region
+  nest: top is {
+    group_by: metro, metro_country_or_state
+    aggregate: typical_arrivals
+    nest: by_month is {
+      group_by: month_num
+      aggregate: typical_arrivals
+      order_by: month_num
+    }
+    order_by: typical_arrivals desc
+    limit: 15
+  }
+}
+
+#" The 3 busiest leisure destinations in the current calendar month, per region.
+query: busiest_now is destination_months -> {
+  where: kind = 'leisure', month_num = month(now)
+  group_by: region
+  nest: top is {
+    group_by: metro
+    aggregate: typical_arrivals
+    order_by: typical_arrivals desc
+    limit: 3
+  }
+}
+
+#" Europe: likely client metro areas (where the jets are based).
+query: client_map is client_months -> {
+  where: region = 'Europe'
+  group_by: metro, metro_country_or_state, metro_lat, metro_lon
+  aggregate: typical_client_flights
+  order_by: typical_client_flights desc
+  limit: 30
+}
+
+#" Europe: top 10 routes to leisure destinations, with peak month.
+query: routes is europe_flights -> top_routes_with_peak + { where: destination_kind = 'leisure' }
+
+#" US: business jet departures per metro area (all metro areas), a proxy for where wealthy Americans are based.
+query: us_clients is client_months -> {
+  where: region = 'US'
+  group_by: metro, metro_country_or_state, metro_lat, metro_lon
+  aggregate: typical_client_flights
+  order_by: typical_client_flights desc
+}
+
+#" US: top 5 metro areas by business jet departures abroad (FAA "US to Foreign"), with each month.
+query: us_abroad is client_months -> {
+  where: region = 'US'
+  group_by: metro, metro_country_or_state
+  aggregate: typical_abroad_departures
+  nest: by_month is {
+    group_by: month_num
+    aggregate: typical_abroad_departures
+    order_by: month_num
+  }
+  order_by: typical_abroad_departures desc
+  limit: 5
+}
+
+#" Visiting US-registered jets in Europe: how many, and how many have a usable owner home.
+query: us_visitor_summary is us_visitors -> {
+  aggregate:
+    visiting_jets_per_year
+    jets_with_home is visiting_jets_per_year { where: home_known }
+    typical_flights
+}
+
+#" Where the owners of visiting US jets are based (FAA registry): home areas with at least 1 visiting jet a year.
+query: us_visitor_homes is us_visitors -> home_areas + {
+  having: visiting_jets_per_year >= 1
+  order_by: visiting_jets_per_year desc
+}
+
+#" Top 10 European destinations of visiting US jets, with peak month.
+query: us_visitor_destinations is us_visitors -> top_destinations
+
+#" Rising leisure destinations (see the rising_destinations view for the rule), top 10 per region.
+query: rising is destination_months -> {
+  where: kind = 'leisure'
+  group_by: region
+  nest: top is rising_destinations + { order_by: growth_2024_2025 desc; limit: 10 }
+}
+
+#" The shared arrivals colour scale: busiest month of any metro area, per region.
+query: scale is destination_months -> color_scale
+
+#" Latest month with data per region.
+query: about is destination_months -> latest_months
