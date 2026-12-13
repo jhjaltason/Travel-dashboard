@@ -3,6 +3,10 @@
 # the "adsb-days" release in this repo (artifacts expire, release assets do not).
 name: adsb.lol backfill
 on:
+  # Also runs when this file is pushed to main (the codespace token cannot start workflows).
+  push:
+    branches: [main]
+    paths: [".github/workflows/adsb-backfill.yml"]
   workflow_dispatch:
     inputs:
       days:
@@ -24,7 +28,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/adsb_plan.py --last-days "${{ inputs.days }}" --out plan.json --chunks "${{ inputs.chunks }}" --matrix matrix.json
+          python3 scripts/adsb_plan.py --last-days "${{ inputs.days || 365 }}" --out plan.json --chunks "${{ inputs.chunks || 20 }}" --matrix matrix.json
           echo "matrix=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
