@@ -1,0 +1,7 @@
+# Big data files: rebuilt by the scripts, too large for git
+data/*.parquet
+data/*.csv
+
+# Python
+__pycache__/
+*.pyc

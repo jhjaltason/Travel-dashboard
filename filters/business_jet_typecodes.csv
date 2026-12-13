@@ -1,0 +1,70 @@
+typecode,maker,family
+C500,Cessna,Citation I
+C501,Cessna,Citation I/SP
+C510,Cessna,Citation Mustang
+C525,Cessna,CitationJet / CJ1 / M2
+C25A,Cessna,Citation CJ2
+C25B,Cessna,Citation CJ3
+C25C,Cessna,Citation CJ4
+C25M,Cessna,Citation M2
+C550,Cessna,Citation II / Bravo
+C551,Cessna,Citation II/SP
+C55B,Cessna,Citation Bravo
+C560,Cessna,Citation V / Ultra / Encore
+C56X,Cessna,Citation Excel / XLS
+C650,Cessna,Citation III / VI / VII
+C680,Cessna,Citation Sovereign
+C68A,Cessna,Citation Latitude
+C700,Cessna,Citation Longitude
+C750,Cessna,Citation X
+E50P,Embraer,Phenom 100
+E55P,Embraer,Phenom 300
+E545,Embraer,Legacy 450 / Praetor 500
+E550,Embraer,Legacy 500 / Praetor 600
+E35L,Embraer,Legacy 600 / 650
+CL30,Bombardier,Challenger 300
+CL35,Bombardier,Challenger 350 / 3500
+CL60,Bombardier,Challenger 600 / 604 / 605 / 650
+GLEX,Bombardier,Global Express / 6000 / 6500
+GL5T,Bombardier,Global 5000 / 5500
+GL7T,Bombardier,Global 7500
+GL8T,Bombardier,Global 8000
+LJ31,Bombardier,Learjet 31
+LJ35,Bombardier,Learjet 35
+LJ40,Bombardier,Learjet 40
+LJ45,Bombardier,Learjet 45
+LJ55,Bombardier,Learjet 55
+LJ60,Bombardier,Learjet 60
+LJ70,Bombardier,Learjet 70
+LJ75,Bombardier,Learjet 75
+ASTR,Gulfstream,Astra / G100
+G150,Gulfstream,G150
+GALX,Gulfstream,G200
+G280,Gulfstream,G280
+GLF2,Gulfstream,Gulfstream II
+GLF3,Gulfstream,Gulfstream III
+GLF4,Gulfstream,Gulfstream IV / G400 / G450
+GLF5,Gulfstream,Gulfstream V / G550
+GLF6,Gulfstream,G650
+GA5C,Gulfstream,G500
+GA6C,Gulfstream,G600
+GA7C,Gulfstream,G700
+GA8C,Gulfstream,G800
+FA10,Dassault,Falcon 10
+FA20,Dassault,Falcon 20
+FA50,Dassault,Falcon 50
+F900,Dassault,Falcon 900
+F2TH,Dassault,Falcon 2000
+FA6X,Dassault,Falcon 6X
+FA7X,Dassault,Falcon 7X
+FA8X,Dassault,Falcon 8X
+BE40,Beechcraft/Hawker,Beechjet 400 / Hawker 400XP
+PRM1,Beechcraft,Premier I
+H25A,Hawker,Hawker 125 (early)
+H25B,Hawker,Hawker 700 / 800 / 850 / 900
+H25C,Hawker,Hawker 1000
+HA4T,Hawker,Hawker 4000
+HDJT,Honda,HondaJet
+PC24,Pilatus,PC-24
+SF50,Cirrus,Vision Jet
+EA50,Eclipse,Eclipse 500 / 550
