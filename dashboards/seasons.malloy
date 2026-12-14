@@ -1,95 +1,102 @@
 ##! experimental.givens
-// Main page: when high-end travelers go where, where they come from, and what is rising.
-import "../travel.malloy"
+// Main page: season calendar, where clients come from (four tabs), rising destinations.
+// Reads the small summary tables (site.malloy); each tab has its own two queries.
+import "../site.malloy"
 import "../givens.malloy"
 
 #" Season calendar: the top 15 leisure destinations per region, typical arrivals per month (2022-2025 average).
 # artifact { title="Private Jet Seasons" }
-query: calendar is destination_months -> {
-  where: kind = 'leisure'
+query: calendar is dest_months -> {
+  where: info.leisure_rank <= 15
   group_by: region
   nest: top is {
-    group_by: metro, metro_country_or_state
-    aggregate: typical_arrivals
+    group_by: metro, metro_country_or_state is info.country, year_arrivals is info.typical_arrivals
     nest: by_month is {
-      group_by: month_num
-      aggregate: typical_arrivals
+      group_by: month_num, typical_arrivals
       order_by: month_num
     }
-    order_by: typical_arrivals desc
-    limit: 15
+    order_by: year_arrivals desc
   }
 }
 
 #" The 3 busiest leisure destinations in the current calendar month, per region.
-query: busiest_now is destination_months -> {
-  where: kind = 'leisure', month_num = month(now)
+query: busiest_now is dest_months -> {
+  where: info.kind = 'leisure', month_num = month(now)
   group_by: region
   nest: top is {
-    group_by: metro
-    aggregate: typical_arrivals
+    group_by: metro, typical_arrivals
     order_by: typical_arrivals desc
     limit: 3
   }
 }
 
-#" Europe: where the jets are based (OPDI home bases), top 30 metro areas.
-query: eu_home_map is routes -> home_bases + { where: region = 'Europe'; order_by: typical_flights desc; limit: 30 }
-
-#" Europe: top 10 routes to leisure destinations, with peak month (OPDI).
-query: eu_routes is routes -> top_routes_with_peak + { where: region = 'Europe' and destination_kind = 'leisure'; order_by: typical_flights desc }
-
-#" US: where the jets are based (adsb.lol home bases, latest 12 months), top 40 metro areas.
-query: us_home_map is routes -> home_bases + { where: region = 'US'; order_by: typical_flights desc; limit: 40 }
-
-#" US: top 10 routes to leisure destinations, with peak month (adsb.lol, latest 12 months).
-query: us_routes is routes -> top_routes_with_peak + { where: region = 'US' and destination_kind = 'leisure'; order_by: typical_flights desc }
-
-#" Americans in Europe: top US metro areas flying direct to Europe (adsb.lol), with their main European destination and peak month.
-query: us_europe is routes -> {
-  where: route_set = 'US-Europe' and is_visit and origin_metro is not null and destination_metro is not null
-  group_by: origin_metro, origin_lat, origin_lon
-  aggregate: typical_flights
-  nest: top_destination is {
-    group_by: destination_metro
-    aggregate: typical_flights
-    order_by: typical_flights desc
-    limit: 1
-  }
-  nest: peak is {
-    group_by: month_num, month_name
-    aggregate: typical_flights
-    order_by: typical_flights desc
-    limit: 1
-  }
-  order_by: typical_flights desc
-  limit: 25
-}
-
-#" Americans in Europe: the European destinations of direct US flights (adsb.lol), top 5.
-query: us_europe_destinations is routes -> {
-  where: route_set = 'US-Europe' and is_visit and destination_metro is not null
-  group_by: destination_metro
-  aggregate: typical_flights
-  order_by: typical_flights desc
-  limit: 5
-}
-
-#" adsb.lol coverage: share of US flights with both airports known, and the months covered.
-query: adsb_coverage is routes -> {
-  where: `source` = 'adsb'
-  aggregate: both_ends_share, first_month is min(month_start), last_month is max(month_start)
-}
-
-#" Rising leisure destinations (see the rising_destinations view for the rule), top 10 per region.
-query: rising is destination_months -> {
-  where: kind = 'leisure'
+#" Rising leisure destinations: +10% or more from 2024 to 2025, 500+ arrivals in both years; US: 2026 so far not down.
+query: rising is dest_info -> {
+  where: kind = 'leisure' and arrivals_2024 >= 500 and arrivals_2025 >= 500 and growth_2024_2025 >= 0.1
+    and (region = 'Europe' or growth_2026_so_far >= 0)
   group_by: region
-  nest: top is rising_destinations + { order_by: growth_2024_2025 desc; limit: 10 }
+  nest: top is {
+    group_by: metro, metro_country_or_state is country, arrivals_2024, arrivals_2025, growth_2024_2025, growth_2026_so_far
+    order_by: growth_2024_2025 desc
+    limit: 10
+  }
 }
 
-#" The shared arrivals colour scale: busiest month of any metro area, per region.
-query: scale is destination_months -> color_scale
+#" Latest month with data per source.
+query: about_rows is about -> { group_by: region, latest_data_month is latest_month }
 
-#" Latest month with data per region.
-query: about is destination_months -> latest_months
+#" Europeans: where the jets are based (OPDI)
+query: homes_eu is client_homes -> {
+  where: tab = 'eu'
+  group_by: metro, country, lat, lon, typical_flights
+  order_by: typical_flights desc
+}
+
+#" Top 10 routes to leisure destinations for the eu tab, with peak month.
+query: routes_eu is client_routes -> {
+  where: tab = 'eu'
+  group_by: `rank`, origin_metro, destination_metro, typical_flights, peak_month
+  order_by: `rank`
+}
+
+#" Americans: where the jets are based (adsb.lol)
+query: homes_us is client_homes -> {
+  where: tab = 'us'
+  group_by: metro, country, lat, lon, typical_flights
+  order_by: typical_flights desc
+}
+
+#" Top 10 routes to leisure destinations for the us tab, with peak month.
+query: routes_us is client_routes -> {
+  where: tab = 'us'
+  group_by: `rank`, origin_metro, destination_metro, typical_flights, peak_month
+  order_by: `rank`
+}
+
+#" Americans in Europe: US metro areas where direct trips to Europe start (US-based jets, adsb.lol)
+query: homes_us_eu is client_homes -> {
+  where: tab = 'us_eu'
+  group_by: metro, country, lat, lon, typical_flights
+  order_by: typical_flights desc
+}
+
+#" Top 10 routes to leisure destinations for the us_eu tab, with peak month.
+query: routes_us_eu is client_routes -> {
+  where: tab = 'us_eu'
+  group_by: `rank`, origin_metro, destination_metro, typical_flights, peak_month
+  order_by: `rank`
+}
+
+#" Europeans in America: where the Europe-based jets flying direct to the US are based (adsb.lol)
+query: homes_eu_us is client_homes -> {
+  where: tab = 'eu_us'
+  group_by: metro, country, lat, lon, typical_flights
+  order_by: typical_flights desc
+}
+
+#" Top 10 routes to leisure destinations for the eu_us tab, with peak month.
+query: routes_eu_us is client_routes -> {
+  where: tab = 'eu_us'
+  group_by: `rank`, origin_metro, destination_metro, typical_flights, peak_month
+  order_by: `rank`
+}

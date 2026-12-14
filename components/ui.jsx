@@ -3,7 +3,7 @@
 import React from "react";
 import { geoMercator, geoAlbersUsa, geoPath } from "d3-geo";
 import { feature, mesh } from "topojson-client";
-import world from "world-atlas/countries-50m.json";
+import world from "world-atlas/countries-110m.json";
 import usStates from "us-atlas/states-10m.json";
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -49,6 +49,33 @@ export function green(t) {
   const i = Math.min(GREENS.length - 2, Math.floor(t)), f = t - i;
   return `rgb(${GREENS[i].map((v, k) => Math.round(v + (GREENS[i + 1][k] - v) * f)).join(",")})`;
 }
+// ── 7-step ColorBrewer YlGn: almost white -> yellow -> dark green ───────
+export const YLGN = ["#ffffcc", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238443", "#005a32"];
+export const ylgnInk = (step) => (step >= 4 ? "white" : "#163d26");
+// Step boundaries at the quantiles of the values shown (6 boundaries -> 7 steps).
+export function quantileBounds(values) {
+  const v = values.filter((x) => x > 0).sort((a, b) => a - b);
+  if (!v.length) return [];
+  return [1, 2, 3, 4, 5, 6].map((k) => v[Math.min(v.length - 1, Math.floor((k / 7) * v.length))]);
+}
+export const stepOf = (v, bounds) => { let i = 0; while (i < bounds.length && v >= bounds[i]) i++; return i; };
+// Equal steps from a minimum to a maximum (detail page: the destination's own quiet -> busy month).
+export const linearStep = (v, lo, hi) => (hi > lo ? Math.min(6, Math.floor(((v - lo) / (hi - lo)) * 7)) : 3);
+
+// Load a part of the page only when it scrolls into view (saves queries on first load).
+export function WhenVisible({ children, height = 300 }) {
+  const ref = React.useRef(null);
+  const [on, setOn] = React.useState(!!globalThis.__EAGER);
+  React.useEffect(() => {
+    if (on) return;
+    if (typeof IntersectionObserver === "undefined") { setOn(true); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setOn(true); io.disconnect(); } }, { rootMargin: "400px" });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [on]);
+  return <div ref={ref}>{on ? children : <div className="skeleton" style={{ height }} />}</div>;
+}
+
 // Dark text on light cells, white on dark ones.
 export const ink = (t) => (t > 0.55 ? "white" : "#163d26");
 

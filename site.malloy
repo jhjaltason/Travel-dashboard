@@ -1,0 +1,26 @@
+// Light sources over the pre-computed summary tables (storage.malloy), used by the dashboards.
+// The numbers follow the rules of the full model in travel.malloy; see scripts/build_site_data.py.
+import "storage.malloy"
+
+#" One row per destination metro area.
+source: dest_info is dest_info_file
+
+#" Typical arrivals per destination and calendar month, with the destination's details.
+source: dest_months is dest_months_file extend {
+  join_one: info is dest_info_file on info.region = region and info.metro = metro
+}
+
+#" Top origin countries / states per destination.
+source: dest_origins is dest_origins_file
+
+#" Top routes per destination.
+source: dest_routes is dest_routes_file
+
+#" Top routes for each client tab.
+source: client_routes is client_routes_file
+
+#" Map points for each client tab.
+source: client_homes is client_homes_file
+
+#" Latest months with data.
+source: about is about_file

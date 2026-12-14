@@ -25,7 +25,10 @@ Rules kept here:
   - FAA uses 3-letter codes (TEB); adsb.lol US airports were converted to the same FAA codes
     by scripts/adsb_combine.py, so one airport -> metro table serves all sources.
 
-Usage: python3 scripts/build_site_data.py europe adsb inputs model
+  views   docs/data/{destination_months,route_months,airport_metro}.parquet
+            -> docs/data/v_*.parquet: one small table per dashboard view (fast loading)
+
+Usage: python3 scripts/build_site_data.py europe adsb inputs model views
 """
 
 import shutil
@@ -263,16 +266,126 @@ def model(con):
         print("model:", f"docs/data/{n}.parquet", size(OUT / f"{n}.parquet"))
 
 
+def views(con):
+    """Small, pre-computed tables, one per dashboard view, so the site loads fast.
+    Same rules as the Malloy model (travel.malloy): typical = 2022-2025 average (OPDI, FAA)
+    or the latest 12 months (adsb.lol); routes use visits only, known airports, and different
+    origin and destination metro areas."""
+    D = lambda n: q(OUT / f"{n}.parquet")
+    con.execute(f"""
+      CREATE OR REPLACE TEMP VIEW am AS SELECT * FROM read_parquet({D('airport_metro')}) WHERE metro_area IS NOT NULL;
+      CREATE OR REPLACE TEMP VIEW dm AS
+        SELECT d.*, a.metro_area AS metro, a.metro_type AS kind, a.metro_place AS country, a.metro_lat AS lat, a.metro_lon AS lon
+        FROM read_parquet({D('destination_months')}) d JOIN am a ON a.region = d.region AND a.airport_code = d.airport_code;
+      CREATE OR REPLACE TEMP VIEW rt AS
+        SELECT rm.*, rm.flights_adjusted * rm.typical_weight AS typ,
+          CASE rm.route_set WHEN 'Europe' THEN 'Europe' WHEN 'US' THEN 'US' END AS region,
+          o.metro_area AS origin_metro, o.place AS origin_place, o.metro_lat AS olat, o.metro_lon AS olon,
+          d.metro_area AS dest_metro, d.metro_type AS dest_kind,
+          h.metro_area AS home_metro, h.metro_place AS home_country, h.metro_lat AS hlat, h.metro_lon AS hlon
+        FROM read_parquet({D('route_months')}) rm
+        LEFT JOIN am o ON o.region = rm.origin_region AND o.airport_code = rm.origin_code
+        LEFT JOIN am d ON d.region = rm.dest_region AND d.airport_code = rm.dest_code
+        LEFT JOIN am h ON h.region = rm.home_region AND h.airport_code = rm.home_code
+        WHERE NOT rm.is_technical_stop;
+    """)
+    # destinations: months + one info row per metro
+    con.execute(f"""
+      COPY (
+        SELECT region, metro, month_num,
+          sum(arrival_count_adjusted) FILTER (WHERE year_num BETWEEN 2022 AND 2025) / 4 AS typical_arrivals
+        FROM dm GROUP BY ALL
+      ) TO {D('v_dest_months')} (FORMAT parquet)""")
+    con.execute(f"""
+      COPY (
+        WITH y AS (
+          SELECT region, metro, any_value(kind) AS kind, any_value(country) AS country, any_value(lat) AS lat, any_value(lon) AS lon,
+            sum(arrival_count_adjusted) FILTER (WHERE year_num BETWEEN 2022 AND 2025) / 4 AS typical_arrivals,
+            sum(arrival_count_adjusted) FILTER (WHERE year_num = 2024) AS arrivals_2024,
+            sum(arrival_count_adjusted) FILTER (WHERE year_num = 2025) AS arrivals_2025,
+            sum(arrival_count_adjusted) FILTER (WHERE year_num = 2026 AND in_ytd_window) AS arrivals_2026_so_far,
+            sum(arrival_count_adjusted) FILTER (WHERE year_num = 2025 AND in_ytd_window) AS arrivals_2025_same_months
+          FROM dm GROUP BY region, metro),
+        cov AS (
+          -- all arrivals at the destination in the routes source, including unknown origins
+          SELECT CASE WHEN source = 'OPDI' THEN 'Europe' WHEN dest_region = 'US' THEN 'US' END AS region, dest_metro AS metro,
+            sum(flights) FILTER (WHERE origin_code IS NOT NULL) / nullif(sum(flights), 0) AS known_origin_share
+          FROM rt WHERE dest_metro IS NOT NULL AND (source = 'OPDI' OR dest_region = 'US') GROUP BY ALL)
+        SELECT y.*, (arrivals_2025 - arrivals_2024) / nullif(arrivals_2024, 0) AS growth_2024_2025,
+          (arrivals_2026_so_far - arrivals_2025_same_months) / nullif(arrivals_2025_same_months, 0) AS growth_2026_so_far,
+          CASE WHEN kind = 'leisure' THEN row_number() OVER (PARTITION BY region, kind = 'leisure' ORDER BY typical_arrivals DESC NULLS LAST) END AS leisure_rank,
+          cov.known_origin_share
+        FROM y LEFT JOIN cov USING (region, metro)
+      ) TO {D('v_dest_info')} (FORMAT parquet)""")
+    con.execute(f"""
+      COPY (
+        SELECT region, dest_metro AS metro, origin_place AS origin_country, sum(typ) AS typical_flights
+        FROM rt WHERE region IS NOT NULL AND dest_metro IS NOT NULL AND origin_place IS NOT NULL GROUP BY region, dest_metro, origin_place
+        QUALIFY row_number() OVER (PARTITION BY region, dest_metro ORDER BY sum(typ) DESC) <= 8
+      ) TO {D('v_dest_origins')} (FORMAT parquet)""")
+
+    # routes with their peak month: destination pages (top 8) and the four client tabs (top 10)
+    con.execute("""
+      CREATE OR REPLACE TEMP TABLE routes_m AS
+      SELECT CASE route_set WHEN 'Europe' THEN 'eu' WHEN 'US' THEN 'us' WHEN 'US-Europe' THEN 'us_eu' WHEN 'Europe-US' THEN 'eu_us' END AS tab,
+        region, route_set, home_region, origin_metro, dest_metro, dest_kind, month_num, sum(typ) AS typ
+      FROM rt
+      WHERE origin_metro IS NOT NULL AND dest_metro IS NOT NULL AND origin_metro <> dest_metro
+      GROUP BY ALL""")
+    con.execute(f"""
+      COPY (
+        WITH r AS (SELECT region, dest_metro, origin_metro, month_num, sum(typ) AS typ FROM routes_m WHERE region IS NOT NULL GROUP BY ALL),
+        t AS (SELECT region, dest_metro, origin_metro, sum(typ) AS typical_flights, arg_max(month_num, typ) AS peak_month FROM r GROUP BY ALL)
+        SELECT region, dest_metro AS metro, origin_metro, typical_flights, peak_month FROM t
+        QUALIFY row_number() OVER (PARTITION BY region, dest_metro ORDER BY typical_flights DESC) <= 8
+      ) TO {D('v_dest_routes')} (FORMAT parquet)""")
+    # Client tabs. eu / us: all flights in the region. us_eu: US-based jets flying direct to Europe;
+    # eu_us: Europe-based jets flying direct to the US (so Americans flying home are not "Europeans").
+    tab_filter = """((tab IN ('eu', 'us')) OR (tab = 'us_eu' AND home_region = 'US') OR (tab = 'eu_us' AND home_region = 'Europe'))"""
+    con.execute(f"""
+      COPY (
+        WITH r AS (SELECT tab, origin_metro, dest_metro, month_num, sum(typ) AS typ FROM routes_m
+                   WHERE tab IS NOT NULL AND dest_kind = 'leisure' AND {tab_filter} GROUP BY ALL),
+        t AS (SELECT tab, origin_metro, dest_metro AS destination_metro, sum(typ) AS typical_flights, arg_max(month_num, typ) AS peak_month FROM r GROUP BY ALL)
+        SELECT *, row_number() OVER (PARTITION BY tab ORDER BY typical_flights DESC) AS rank FROM t QUALIFY rank <= 10
+      ) TO {D('v_client_routes')} (FORMAT parquet)""")
+    con.execute(f"""
+      COPY (
+        WITH b AS (
+          SELECT CASE route_set WHEN 'Europe' THEN 'eu' WHEN 'US' THEN 'us' WHEN 'US-Europe' THEN 'us_eu' WHEN 'Europe-US' THEN 'eu_us' END AS tab, *
+          FROM rt),
+        x AS (
+          -- eu / us / eu_us: where the jets are based; us_eu: where the US trips to Europe start
+          SELECT tab, home_metro AS metro, home_country AS country, hlat AS lat, hlon AS lon, typ FROM b
+            WHERE tab IN ('eu', 'us') OR (tab = 'eu_us' AND home_region = 'Europe')
+          UNION ALL
+          SELECT tab, origin_metro, origin_place, olat, olon, typ FROM b WHERE tab = 'us_eu' AND home_region = 'US')
+        SELECT tab, metro, any_value(country) AS country, any_value(lat) AS lat, any_value(lon) AS lon, sum(typ) AS typical_flights
+        FROM x WHERE metro IS NOT NULL GROUP BY tab, metro
+        QUALIFY row_number() OVER (PARTITION BY tab ORDER BY sum(typ) DESC) <= 40
+      ) TO {D('v_client_homes')} (FORMAT parquet)""")
+    con.execute(f"""
+      COPY (
+        SELECT region, max(month_start) AS latest_month FROM read_parquet({D('destination_months')}) GROUP BY 1
+        UNION ALL
+        SELECT 'adsb', max(month_start) FROM read_parquet({D('route_months')}) WHERE source = 'adsb'
+        UNION ALL
+        SELECT 'adsb_first', min(month_start) FROM read_parquet({D('route_months')}) WHERE source = 'adsb'
+      ) TO {D('v_about')} (FORMAT parquet)""")
+    for n in ("v_dest_months", "v_dest_info", "v_dest_origins", "v_dest_routes", "v_client_routes", "v_client_homes", "v_about"):
+        print("views:", f"docs/data/{n}.parquet", size(OUT / f"{n}.parquet"))
+
+
 def main(parts):
     OUT.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
     con.execute("SET memory_limit = '3GB'")
     for p in parts:
-        {"europe": europe, "adsb": adsb, "inputs": inputs, "model": model}[p](con)
+        {"europe": europe, "adsb": adsb, "inputs": inputs, "model": model, "views": views}[p](con)
     big = [p for p in OUT.glob("*.parquet") if p.stat().st_size > 95e6]
     if big:
         sys.exit("files over 95 MB (GitHub Pages limit is 100 MB): " + ", ".join(p.name for p in big))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["europe", "adsb", "inputs", "model"])
+    main(sys.argv[1:] or ["europe", "adsb", "inputs", "model", "views"])

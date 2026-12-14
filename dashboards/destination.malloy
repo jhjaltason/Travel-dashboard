@@ -1,53 +1,47 @@
 ##! experimental.givens
 // Detail view for one destination metro area, opened by clicking a destination anywhere.
-import "../travel.malloy"
+// Reads the small summary tables (site.malloy).
+import "../site.malloy"
 import "../givens.malloy"
 
-#" One destination: when it is busy, where its jets come from, its top routes.
+#" One destination: arrivals per month in a typical year, size, growth.
 # artifact { title="Destination" }
-query: destination is destination_months -> {
+query: destination is dest_months -> {
   where: region ~ $REGION, metro ~ $METRO
-  group_by: region, metro, metro_country_or_state, kind
-  aggregate: typical_arrivals, growth_2024_2025
+  group_by: region, metro, metro_country_or_state is info.country, kind is info.kind,
+    year_arrivals is info.typical_arrivals, growth_2024_2025 is info.growth_2024_2025
   nest: by_month is {
-    group_by: month_num
-    aggregate: typical_arrivals
+    group_by: month_num, typical_arrivals
     order_by: month_num
   }
 }
 
 #" Where the destination's jets come from: country (Europe) or state (US) of the departure airport.
-query: origins is routes -> {
-  where: region ~ $REGION, destination_metro ~ $METRO, is_visit, has_known_origin
-  group_by: origin_country
-  aggregate: typical_flights
+query: origins is dest_origins -> {
+  where: region ~ $REGION, metro ~ $METRO
+  group_by: origin_country, typical_flights
   order_by: typical_flights desc
-  limit: 8
 }
 
 #" Top routes into the destination, with peak month.
-query: dest_routes is routes -> top_routes_with_peak + {
-  where: region ~ $REGION, destination_metro ~ $METRO
+query: dest_routes_q is dest_routes -> {
+  where: region ~ $REGION, metro ~ $METRO
+  group_by: origin_metro, typical_flights, peak_month
   order_by: typical_flights desc
-  limit: 8
 }
 
-#" Share of the destination's visits with a known departure airport.
-query: origin_coverage is routes -> {
-  where: region ~ $REGION, destination_metro ~ $METRO
-  aggregate: known_origin_share
+#" Share of the destination's arrivals with a known departure airport.
+query: origin_coverage is dest_info -> {
+  where: region ~ $REGION, metro ~ $METRO
+  group_by: known_origin_share
 }
 
-#" Every destination, for the picker.
-query: metro_list is destination_months -> {
-  group_by: region, metro, kind
-  aggregate: typical_arrivals
+#" Every destination, for the picker (grouped by country or state).
+query: metro_list is dest_info -> {
+  group_by: region, metro, kind, country, typical_arrivals
   order_by: typical_arrivals desc
-  limit: 600
+  limit: 1000
 }
 
-#" The shared arrivals colour scale: busiest month of any metro area, per region.
-query: scale is destination_months -> color_scale
-
-#" Latest month with data per region.
-query: about is destination_months -> latest_months
+#" Latest month with data per source.
+query: about_rows is about -> { group_by: region, latest_data_month is latest_month }

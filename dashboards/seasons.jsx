@@ -1,8 +1,8 @@
 import React from "react";
 import { useQuery, useUrlState, filters } from "@malloyyo/dashboard";
 import {
-  Page, Tabs, Bars, EuropeMap, USMap, About, openDestination, round, exact, pct, green, scaleFor, monthLabel,
-  MONTHS, MONTHS_LONG, CURRENT_MONTH, REGION_NAME, UNIT, BRAND,
+  Page, Tabs, Bars, EuropeMap, USMap, About, WhenVisible, openDestination, round, exact, pct,
+  YLGN, quantileBounds, stepOf, MONTHS, MONTHS_LONG, CURRENT_MONTH, REGION_NAME, UNIT, BRAND,
 } from "../components/ui.jsx";
 
 const HEAT_CSS = `
@@ -40,11 +40,11 @@ const HEAT_CSS = `
 .pj .subtabs { margin: 4px 0 18px; }
 `;
 
-function SeasonCalendar({ rows, region, scale }) {
-  const top = ((rows || []).find((r) => r.region === region) || {}).top || [];
-  const maxSize = Math.max(1, ...top.map((d) => d.typical_arrivals));
-  // The region's shared log colour scale (also used on the destination page).
-  const shade = (v) => (scale ? scale.t(v) : 0);
+// Season calendar colours: 7 YlGn steps with boundaries at the quantiles of the cells shown
+// for the region, so the whole colour range is used; one scale for all rows, so bigger
+// destinations still look darker than smaller ones.
+function SeasonCalendar({ top, region, bounds }) {
+  const maxSize = Math.max(1, ...top.map((d) => d.year_arrivals));
   return (
     <div style={{ overflowX: "auto" }}>
       <div className="heat">
@@ -60,12 +60,12 @@ function SeasonCalendar({ rows, region, scale }) {
               <div className="dest" title={`${d.metro}, ${d.metro_country_or_state || ""}`}>{d.metro}</div>
               {vals.map((v, i) => (
                 <div key={i} className={"cell" + (i === peak ? " peak" : "") + (i + 1 === CURRENT_MONTH ? " nowcol" : "")}
-                  style={{ background: green(shade(v)) }}
+                  style={{ background: YLGN[stepOf(v, bounds)] }}
                   title={`${d.metro} · ${MONTHS_LONG[i]}: ${exact(v)} ${UNIT[region]} in a typical year${i === peak ? " · peak month" : ""}`} />
               ))}
-              <div className="size" title={`${exact(d.typical_arrivals)} ${UNIT[region]} in a typical year`}>
-                <div style={{ width: `${Math.max(4, 70 * d.typical_arrivals / maxSize)}%` }} />
-                <span>{round(d.typical_arrivals)}</span>
+              <div className="size" title={`${exact(d.year_arrivals)} ${UNIT[region]} in a typical year`}>
+                <div style={{ width: `${Math.max(4, 70 * d.year_arrivals / maxSize)}%` }} />
+                <span>{round(d.year_arrivals)}</span>
               </div>
             </div>
           );
@@ -90,19 +90,24 @@ function BusiestNow({ rows, region }) {
   );
 }
 
-function Legend({ scale }) {
-  const ramp = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map((t) => green(t)).join(", ");
+// Legend: the 7 steps with their boundaries (arrivals a month).
+function Legend({ bounds }) {
+  const label = (i) => i === 0 ? `< ${round(bounds[0])}` : i === 6 ? `${round(bounds[5])}+` : `${round(bounds[i - 1])}–${round(bounds[i])}`;
   return (
     <div className="legend">
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
-        title={scale ? `Log scale: ${round(scale.lo)} to ${round(scale.hi)} arrivals a month` : ""}>
-        {scale ? round(scale.lo) : "Fewer"} <span className="ramp" style={{ background: `linear-gradient(90deg, ${ramp})` }} /> {scale ? round(scale.hi) : "More"} arrivals a month
-        <span>(same scale on every page)</span>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+        <span style={{ marginRight: 6 }}>Arrivals a month</span>
+        {bounds.length === 6 && YLGN.map((c, i) => (
+          <span key={c} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: 8 }}>
+            <span style={{ width: 22, height: 14, borderRadius: 4, background: c, border: "1px solid rgba(0,0,0,.06)" }} />
+            <span style={{ fontSize: 12 }}>{label(i)}</span>
+          </span>
+        ))}
       </span>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-        <span style={{ width: 18, height: 14, borderRadius: 4, boxShadow: "inset 0 0 0 3px var(--dash-fg)", background: green(1) }} /> Peak month
+        <span style={{ width: 18, height: 14, borderRadius: 4, boxShadow: "inset 0 0 0 3px var(--dash-fg)", background: YLGN[6] }} /> Peak month
       </span>
-      <span>Hover a cell for exact numbers · click a row for details</span>
+      <span>Each step holds about 1/7 of the cells shown · hover a cell for exact numbers · click a row for details</span>
     </div>
   );
 }
@@ -120,84 +125,50 @@ function RankList({ items }) {
   ));
 }
 
-const peakOf = (r) => (r.peak && r.peak[0] ? r.peak[0].month_name : "–");
-const routeItems = (rows, region) => (rows || []).map((r) => ({
-  key: r.origin_metro + r.destination_metro,
-  label: <>{r.origin_metro} → <b>{r.destination_metro}</b></>,
-  value: r.typical_flights,
-  right: `peaks ${peakOf(r)}`,
-  title: `${exact(r.typical_flights)} flights a year`,
-  onPick: () => openDestination(filters, r.destination_metro, region),
-}));
-const homePoints = (rows) => (rows || []).map((r) => ({ name: r.client_metro, lat: r.client_lat, lon: r.client_lon, value: r.typical_flights }));
+const TABS = [
+  { id: "eu", label: "Europeans", title: "Where European clients come from", map: "europe",
+    unit: "flights a year by jets based here", dest: "Europe", listTitle: "Top routes to leisure destinations",
+    note: "Map: where the jets are based (the airport each jet uses most over 12 months), EUROCONTROL data, 2022–2025 average. Routes: flights with a known departure airport (about 60%), refuelling stops left out. A proxy for where high-end travelers live, not customer data." },
+  { id: "us", label: "Americans", title: "Where American clients come from", map: "us",
+    unit: "flights a year by jets based here", dest: "US", listTitle: "Top routes to leisure destinations",
+    note: "Map: where the jets are based, estimated the same way as in Europe, from adsb.lol flight tracks over the latest 12 months. Routes: refuelling stops left out. A proxy for where wealthy American travelers are based, not customer data." },
+  { id: "us_eu", label: "Americans in Europe", title: "Where Americans flying to Europe come from", map: "us",
+    unit: "direct trips a year to Europe", dest: "Europe", listTitle: "Top routes from US metro areas to European leisure destinations",
+    note: "US-based jets flying from the US to Europe (adsb.lol, latest 12 months). Map: the US metro area where the trip started. A refuelling stop on the way (Canada, Iceland, Ireland) does not count as the destination. Many trips go to London or Paris first; this list shows the leisure destinations reached directly." },
+  { id: "eu_us", label: "Europeans in America", title: "Where Europeans flying to the US are based", map: "europe",
+    unit: "flights a year to the US by jets based here", dest: "US", listTitle: "Top routes from Europe to US leisure destinations",
+    note: "Europe-based jets flying from Europe to the US (adsb.lol, latest 12 months); jets based in the US flying home are not counted. Map: where those jets are based. Few European jets fly direct to US leisure destinations, so the numbers are small." },
+];
 
-// Same layout for both regions: where the jets are based (map) + top 10 routes (list).
-function ClientTab({ title, map, list, note }) {
+function ClientTab({ t, givens }) {
+  const homes = useQuery({ query: `homes_${t.id}`, givens });
+  const routes = useQuery({ query: `routes_${t.id}`, givens });
+  const points = (homes.rows || []).map((r) => ({ name: r.metro, lat: r.lat, lon: r.lon, value: r.typical_flights }));
+  const Map = t.map === "us" ? USMap : EuropeMap;
   return (
     <>
-      <h3 className="subtabs">{title}</h3>
-      <div className="grid2">
-        <div className="card" style={{ padding: 10 }}>{map}</div>
-        <div className="card"><h3>Top routes to leisure destinations</h3>{list}</div>
-      </div>
-      <p className="note">{note}</p>
-    </>
-  );
-}
-
-function Europeans({ givens }) {
-  const homes = useQuery({ query: "eu_home_map", givens });
-  const routes = useQuery({ query: "eu_routes", givens });
-  return (
-    <ClientTab title="Where European clients come from"
-      map={homes.rows ? <EuropeMap points={homePoints(homes.rows)} unit="flights a year by jets based here" />
-        : <div className="skeleton" style={{ height: 420 }} />}
-      list={<RankList items={routeItems(routes.rows, "Europe")} />}
-      note="Where the jets are based (the airport each jet uses most over 12 months), from EUROCONTROL data, 2022–2025 average. A proxy for where high-end travelers live, not customer data. Routes use flights with a known departure airport (about 60%); refuelling stops are left out." />
-  );
-}
-
-function Americans({ givens }) {
-  const homes = useQuery({ query: "us_home_map", givens });
-  const routes = useQuery({ query: "us_routes", givens });
-  const cov = useQuery({ query: "adsb_coverage", givens });
-  const c = (cov.rows || [])[0];
-  return (
-    <ClientTab title="Where American clients come from"
-      map={homes.rows ? <USMap points={homePoints(homes.rows)} unit="flights a year by jets based here" />
-        : <div className="skeleton" style={{ height: 380 }} />}
-      list={<RankList items={routeItems(routes.rows, "US")} />}
-      note={`Where the jets are based, estimated the same way as in Europe, from adsb.lol flight tracks${c ? ` (${monthLabel(c.first_month)} – ${monthLabel(c.last_month)}, both airports known for ${Math.round(100 * c.both_ends_share)}% of flights)` : ""}. Flights per year over the latest 12 months; refuelling stops are left out. A proxy for where wealthy American travelers are based, not customer data.`} />
-  );
-}
-
-function AmericansInEurope({ givens }) {
-  const q = useQuery({ query: "us_europe", givens });
-  const d = useQuery({ query: "us_europe_destinations", givens });
-  const rows = q.rows || [];
-  const dests = (d.rows || []).map((r) => r.destination_metro).join(", ");
-  return (
-    <>
-      <h3 className="subtabs">Where Americans flying to Europe come from</h3>
+      <h3 className="subtabs">{t.title}</h3>
       <div className="grid2">
         <div className="card" style={{ padding: 10 }}>
-          {q.rows ? <USMap points={rows.map((r) => ({ name: r.origin_metro, lat: r.origin_lat, lon: r.origin_lon, value: r.typical_flights }))}
-              unit="private jet flights a year to Europe" />
-            : <div className="skeleton" style={{ height: 380 }} />}
+          {homes.rows ? <Map points={points} unit={t.unit} /> : <div className="skeleton" style={{ height: 400 }} />}
         </div>
         <div className="card">
-          <h3>Top 10 US metro areas flying to Europe</h3>
-          <RankList items={rows.slice(0, 10).map((r) => ({
-            key: r.origin_metro,
-            label: <>{r.origin_metro} → <b>{r.top_destination && r.top_destination[0] ? r.top_destination[0].destination_metro : "Europe"}</b></>,
-            value: r.typical_flights,
-            right: `peaks ${peakOf(r)}`,
-            title: `${exact(r.typical_flights)} private jet flights a year from ${r.origin_metro} to Europe; the arrow shows the most frequent destination`,
-            onPick: r.top_destination && r.top_destination[0] ? () => openDestination(filters, r.top_destination[0].destination_metro, "Europe") : undefined,
-          }))} />
+          <h3>{t.listTitle}</h3>
+          {routes.rows
+            ? (routes.rows.length
+              ? <RankList items={routes.rows.map((r) => ({
+                  key: r.origin_metro + r.destination_metro,
+                  label: <>{r.origin_metro} → <b>{r.destination_metro}</b></>,
+                  value: r.typical_flights,
+                  right: `peaks ${MONTHS[(r.peak_month || 1) - 1]}`,
+                  title: `${exact(r.typical_flights)} flights a year · busiest in ${MONTHS_LONG[(r.peak_month || 1) - 1]}`,
+                  onPick: () => openDestination(filters, r.destination_metro, t.dest),
+                }))} />
+              : <div className="quiet">No routes.</div>)
+            : <div className="skeleton" style={{ height: 300 }} />}
         </div>
       </div>
-      <p className="note">Private jet flights from US airports to Europe in the latest 12 months (adsb.lol), by the metro area the trip started from; a refuelling stop on the way (for example in Canada, Iceland or Ireland) does not count as the destination.{dests ? ` Top destinations: ${dests}.` : ""}</p>
+      <p className="note">{t.note}</p>
     </>
   );
 }
@@ -207,9 +178,11 @@ export default function Seasons({ givens }) {
   const [clientTab, setClientTab] = useUrlState("clients", "eu");
   const cal = useQuery({ query: "calendar", givens });
   const now = useQuery({ query: "busiest_now", givens });
-  const scale = useQuery({ query: "scale", givens });
   const rising = useQuery({ query: "rising", givens });
-  const about = useQuery({ query: "about", givens });
+  const about = useQuery({ query: "about_rows", givens });
+  const top = ((cal.rows || []).find((r) => r.region === region) || {}).top || [];
+  const bounds = quantileBounds(top.flatMap((d) => (d.by_month || []).map((m) => m.typical_arrivals)));
+  const tab = TABS.find((t) => t.id === clientTab) || TABS[0];
 
   return (
     <Page>
@@ -228,8 +201,8 @@ export default function Seasons({ givens }) {
         <div className="card">
           <BusiestNow rows={now.rows} region={region} />
           <div style={{ height: 22 }} />
-          {cal.loading && !cal.rows ? <div className="skeleton" /> : <SeasonCalendar rows={cal.rows} region={region} scale={scaleFor(scale.rows, region)} />}
-          <Legend scale={scaleFor(scale.rows, region)} />
+          {cal.loading && !cal.rows ? <div className="skeleton" /> : <SeasonCalendar top={top} region={region} bounds={bounds} />}
+          <Legend bounds={bounds} />
           {region === "Europe" && (
             <p className="note">Lake Como has no airport of its own: its jets land at Milan or Lugano and are counted under those cities.</p>
           )}
@@ -240,12 +213,9 @@ export default function Seasons({ givens }) {
       <section>
         <div className="spread" style={{ marginBottom: 6 }}>
           <h2>Where clients come from</h2>
-          <Tabs value={clientTab} onChange={setClientTab}
-            options={[["eu", "Europeans"], ["us", "Americans"], ["usEu", "Americans in Europe"]]} />
+          <Tabs value={tab.id} onChange={setClientTab} options={TABS.map((t) => [t.id, t.label])} />
         </div>
-        {clientTab === "eu" && <Europeans givens={givens} />}
-        {clientTab === "us" && <Americans givens={givens} />}
-        {clientTab === "usEu" && <AmericansInEurope givens={givens} />}
+        <WhenVisible height={460}><ClientTab key={tab.id} t={tab} givens={givens} /></WhenVisible>
       </section>
 
       {/* 3. Rising destinations */}

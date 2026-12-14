@@ -18,3 +18,20 @@ source: destination_months_file is duckdb.table('docs/data/destination_months.pa
 
 #" Private jet flights between airports per month, with the jet's home base: OPDI (Europe) and adsb.lol (US, US-Europe).
 source: route_months_file is duckdb.table('docs/data/route_months.parquet')
+
+// Small summary tables, one per dashboard view (scripts/build_site_data.py `views`), so the
+// site loads fast. The dashboards read these; the sources above stay the full model.
+#" Destination metro areas: typical arrivals per year, growth, leisure rank, share of known origins.
+source: dest_info_file is duckdb.table('docs/data/v_dest_info.parquet')
+#" Destination metro areas: typical arrivals per calendar month.
+source: dest_months_file is duckdb.table('docs/data/v_dest_months.parquet')
+#" Destination metro areas: top 8 origin countries (Europe) or states (US).
+source: dest_origins_file is duckdb.table('docs/data/v_dest_origins.parquet')
+#" Destination metro areas: top 8 routes with peak month.
+source: dest_routes_file is duckdb.table('docs/data/v_dest_routes.parquet')
+#" Client tabs: top 10 routes to leisure destinations with peak month (tab = eu, us, us_eu, eu_us).
+source: client_routes_file is duckdb.table('docs/data/v_client_routes.parquet')
+#" Client tabs: home metro areas (or trip origins for us_eu) for the maps.
+source: client_homes_file is duckdb.table('docs/data/v_client_homes.parquet')
+#" Latest month with data per source.
+source: about_file is duckdb.table('docs/data/v_about.parquet')
