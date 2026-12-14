@@ -33,56 +33,53 @@ query: busiest_now is destination_months -> {
   }
 }
 
-#" Europe: likely client metro areas (where the jets are based).
-query: client_map is client_months -> {
-  where: region = 'Europe'
-  group_by: metro, metro_country_or_state, metro_lat, metro_lon
-  aggregate: typical_client_flights
-  order_by: typical_client_flights desc
-  limit: 30
-}
+#" Europe: where the jets are based (OPDI home bases), top 30 metro areas.
+query: eu_home_map is routes -> home_bases + { where: region = 'Europe'; order_by: typical_flights desc; limit: 30 }
 
-#" Europe: top 10 routes to leisure destinations, with peak month.
-query: routes is europe_flights -> top_routes_with_peak + { where: destination_kind = 'leisure' }
+#" Europe: top 10 routes to leisure destinations, with peak month (OPDI).
+query: eu_routes is routes -> top_routes_with_peak + { where: region = 'Europe' and destination_kind = 'leisure'; order_by: typical_flights desc }
 
-#" US: business jet departures per metro area (all metro areas), a proxy for where wealthy Americans are based.
-query: us_clients is client_months -> {
-  where: region = 'US'
-  group_by: metro, metro_country_or_state, metro_lat, metro_lon
-  aggregate: typical_client_flights
-  order_by: typical_client_flights desc
-}
+#" US: where the jets are based (adsb.lol home bases, latest 12 months), top 40 metro areas.
+query: us_home_map is routes -> home_bases + { where: region = 'US'; order_by: typical_flights desc; limit: 40 }
 
-#" US: top 5 metro areas by business jet departures abroad (FAA "US to Foreign"), with each month.
-query: us_abroad is client_months -> {
-  where: region = 'US'
-  group_by: metro, metro_country_or_state
-  aggregate: typical_abroad_departures
-  nest: by_month is {
-    group_by: month_num
-    aggregate: typical_abroad_departures
-    order_by: month_num
+#" US: top 10 routes to leisure destinations, with peak month (adsb.lol, latest 12 months).
+query: us_routes is routes -> top_routes_with_peak + { where: region = 'US' and destination_kind = 'leisure'; order_by: typical_flights desc }
+
+#" Americans in Europe: top US metro areas flying direct to Europe (adsb.lol), with their main European destination and peak month.
+query: us_europe is routes -> {
+  where: route_set = 'US-Europe' and is_visit and origin_metro is not null and destination_metro is not null
+  group_by: origin_metro, origin_lat, origin_lon
+  aggregate: typical_flights
+  nest: top_destination is {
+    group_by: destination_metro
+    aggregate: typical_flights
+    order_by: typical_flights desc
+    limit: 1
   }
-  order_by: typical_abroad_departures desc
+  nest: peak is {
+    group_by: month_num, month_name
+    aggregate: typical_flights
+    order_by: typical_flights desc
+    limit: 1
+  }
+  order_by: typical_flights desc
+  limit: 25
+}
+
+#" Americans in Europe: the European destinations of direct US flights (adsb.lol), top 5.
+query: us_europe_destinations is routes -> {
+  where: route_set = 'US-Europe' and is_visit and destination_metro is not null
+  group_by: destination_metro
+  aggregate: typical_flights
+  order_by: typical_flights desc
   limit: 5
 }
 
-#" Visiting US-registered jets in Europe: how many, and how many have a usable owner home.
-query: us_visitor_summary is us_visitors -> {
-  aggregate:
-    visiting_jets_per_year
-    jets_with_home is visiting_jets_per_year { where: home_known }
-    typical_flights
+#" adsb.lol coverage: share of US flights with both airports known, and the months covered.
+query: adsb_coverage is routes -> {
+  where: `source` = 'adsb'
+  aggregate: both_ends_share, first_month is min(month_start), last_month is max(month_start)
 }
-
-#" Where the owners of visiting US jets are based (FAA registry): home areas with at least 1 visiting jet a year.
-query: us_visitor_homes is us_visitors -> home_areas + {
-  having: visiting_jets_per_year >= 1
-  order_by: visiting_jets_per_year desc
-}
-
-#" Top 10 European destinations of visiting US jets, with peak month.
-query: us_visitor_destinations is us_visitors -> top_destinations
 
 #" Rising leisure destinations (see the rising_destinations view for the rule), top 10 per region.
 query: rising is destination_months -> {

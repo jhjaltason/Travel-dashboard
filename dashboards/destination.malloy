@@ -16,23 +16,24 @@ query: destination is destination_months -> {
   }
 }
 
-#" Where the destination's jets come from: country of the real departure airport (Europe only).
-query: origins is europe_flights -> {
-  where: region ~ $REGION, destination_metro ~ $METRO, has_known_origin
+#" Where the destination's jets come from: country (Europe) or state (US) of the departure airport.
+query: origins is routes -> {
+  where: region ~ $REGION, destination_metro ~ $METRO, is_visit, has_known_origin
   group_by: origin_country
   aggregate: typical_flights
   order_by: typical_flights desc
   limit: 8
 }
 
-#" Top routes into the destination, with peak month (Europe only).
-query: dest_routes is europe_flights -> top_routes_with_peak + {
+#" Top routes into the destination, with peak month.
+query: dest_routes is routes -> top_routes_with_peak + {
   where: region ~ $REGION, destination_metro ~ $METRO
+  order_by: typical_flights desc
   limit: 8
 }
 
-#" Share of the destination's flights with a known departure airport.
-query: origin_coverage is europe_flights -> {
+#" Share of the destination's visits with a known departure airport.
+query: origin_coverage is routes -> {
   where: region ~ $REGION, destination_metro ~ $METRO
   aggregate: known_origin_share
 }

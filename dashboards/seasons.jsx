@@ -1,7 +1,7 @@
 import React from "react";
 import { useQuery, useUrlState, filters } from "@malloyyo/dashboard";
 import {
-  Page, Tabs, Bars, EuropeMap, USMap, About, openDestination, round, exact, pct, green, scaleFor, SCALE_SPAN,
+  Page, Tabs, Bars, EuropeMap, USMap, About, openDestination, round, exact, pct, green, scaleFor, monthLabel,
   MONTHS, MONTHS_LONG, CURRENT_MONTH, REGION_NAME, UNIT, BRAND,
 } from "../components/ui.jsx";
 
@@ -120,126 +120,84 @@ function RankList({ items }) {
   ));
 }
 
-function Europeans({ givens }) {
-  const clients = useQuery({ query: "client_map", givens });
-  const routes = useQuery({ query: "routes", givens });
+const peakOf = (r) => (r.peak && r.peak[0] ? r.peak[0].month_name : "–");
+const routeItems = (rows, region) => (rows || []).map((r) => ({
+  key: r.origin_metro + r.destination_metro,
+  label: <>{r.origin_metro} → <b>{r.destination_metro}</b></>,
+  value: r.typical_flights,
+  right: `peaks ${peakOf(r)}`,
+  title: `${exact(r.typical_flights)} flights a year`,
+  onPick: () => openDestination(filters, r.destination_metro, region),
+}));
+const homePoints = (rows) => (rows || []).map((r) => ({ name: r.client_metro, lat: r.client_lat, lon: r.client_lon, value: r.typical_flights }));
+
+// Same layout for both regions: where the jets are based (map) + top 10 routes (list).
+function ClientTab({ title, map, list, note }) {
   return (
     <>
-      <h3 className="subtabs">Where European clients come from</h3>
+      <h3 className="subtabs">{title}</h3>
       <div className="grid2">
-        <div className="card" style={{ padding: 10 }}>
-          {clients.rows
-            ? <EuropeMap points={clients.rows.map((r) => ({ name: r.metro, lat: r.metro_lat, lon: r.metro_lon, value: r.typical_client_flights }))}
-                unit="flights a year by jets based here" />
-            : <div className="skeleton" style={{ height: 420 }} />}
-        </div>
-        <div className="card">
-          <h3>Top routes</h3>
-          <RankList items={(routes.rows || []).map((r) => ({
-            key: r.origin_metro + r.destination_metro,
-            label: <>{r.origin_metro} → <b>{r.destination_metro}</b></>,
-            value: r.typical_flights,
-            right: `peaks ${r.peak && r.peak[0] ? r.peak[0].month_name : "–"}`,
-            title: `${exact(r.typical_flights)} flights in a typical year`,
-            onPick: () => openDestination(filters, r.destination_metro, "Europe"),
-          }))} />
-        </div>
+        <div className="card" style={{ padding: 10 }}>{map}</div>
+        <div className="card"><h3>Top routes to leisure destinations</h3>{list}</div>
       </div>
-      <p className="note">Estimated from where each jet is based. Proxy for high-end travelers, not customer data. Routes use flights with a known departure airport (about 60%).</p>
+      <p className="note">{note}</p>
     </>
   );
 }
 
-function AbroadStrips({ rows }) {
-  const hi = Math.max(1, ...rows.flatMap((r) => (r.by_month || []).map((m) => m.typical_abroad_departures)));
+function Europeans({ givens }) {
+  const homes = useQuery({ query: "eu_home_map", givens });
+  const routes = useQuery({ query: "eu_routes", givens });
   return (
-    <>
-      <div className="route static" style={{ borderBottom: 0, paddingBottom: 0 }}>
-        <span className="name" />
-        <div className="minihead">{MONTHS.map((m) => <span key={m}>{m[0]}</span>)}</div>
-      </div>
-      {rows.map((r) => {
-        const by = Object.fromEntries((r.by_month || []).map((m) => [m.month_num, m.typical_abroad_departures]));
-        return (
-          <div key={r.metro} className="route static" title={`${r.metro}: ${exact(r.typical_abroad_departures)} departures abroad in a typical year`}>
-            <span className="name">{r.metro}</span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: "var(--soft)" }}>{round(r.typical_abroad_departures)}</span>
-            <div className="mini">
-              {MONTHS.map((m, i) => (
-                <div key={m} style={{ background: green((by[i + 1] || 0) / hi) }}
-                  title={`${r.metro} · ${MONTHS_LONG[i]}: ${exact(by[i + 1] || 0)} departures abroad`} />
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </>
+    <ClientTab title="Where European clients come from"
+      map={homes.rows ? <EuropeMap points={homePoints(homes.rows)} unit="flights a year by jets based here" />
+        : <div className="skeleton" style={{ height: 420 }} />}
+      list={<RankList items={routeItems(routes.rows, "Europe")} />}
+      note="Where the jets are based (the airport each jet uses most over 12 months), from EUROCONTROL data, 2022–2025 average. A proxy for where high-end travelers live, not customer data. Routes use flights with a known departure airport (about 60%); refuelling stops are left out." />
   );
 }
 
 function Americans({ givens }) {
-  const q = useQuery({ query: "us_clients", givens });
-  const abroad = useQuery({ query: "us_abroad", givens });
-  const rows = q.rows || [];
+  const homes = useQuery({ query: "us_home_map", givens });
+  const routes = useQuery({ query: "us_routes", givens });
+  const cov = useQuery({ query: "adsb_coverage", givens });
+  const c = (cov.rows || [])[0];
   return (
-    <>
-      <h3 className="subtabs">Where American clients come from</h3>
-      <div className="grid2">
-        <div className="card" style={{ padding: 10 }}>
-          {q.rows
-            ? <USMap points={rows.map((r) => ({ name: r.metro, lat: r.metro_lat, lon: r.metro_lon, value: r.typical_client_flights }))}
-                unit="business jet departures a year" />
-            : <div className="skeleton" style={{ height: 380 }} />}
-        </div>
-        <div className="card">
-          <h3>Top 10 home bases</h3>
-          <RankList items={rows.slice(0, 10).map((r) => ({
-            label: r.metro, value: r.typical_client_flights, right: round(r.typical_client_flights),
-            title: `${r.metro}: ${exact(r.typical_client_flights)} business jet departures in a typical year`,
-          }))} />
-          <h3 style={{ marginTop: 28, marginBottom: 4 }}>Who flies abroad, and when</h3>
-          {abroad.rows ? <AbroadStrips rows={abroad.rows} /> : <div className="skeleton" style={{ height: 120 }} />}
-          <p className="note">Abroad includes Canada, Mexico and the Caribbean. Darker = more departures abroad (one scale for these five).</p>
-        </div>
-      </div>
-      <p className="note">Where US private jets depart from. Proxy for where wealthy American travelers are based. Some places, like Palm Beach and Miami, are both home bases and destinations.</p>
-    </>
+    <ClientTab title="Where American clients come from"
+      map={homes.rows ? <USMap points={homePoints(homes.rows)} unit="flights a year by jets based here" />
+        : <div className="skeleton" style={{ height: 380 }} />}
+      list={<RankList items={routeItems(routes.rows, "US")} />}
+      note={`Where the jets are based, estimated the same way as in Europe, from adsb.lol flight tracks${c ? ` (${monthLabel(c.first_month)} – ${monthLabel(c.last_month)}, both airports known for ${Math.round(100 * c.both_ends_share)}% of flights)` : ""}. Flights per year over the latest 12 months; refuelling stops are left out. A proxy for where wealthy American travelers are based, not customer data.`} />
   );
 }
 
 function AmericansInEurope({ givens }) {
-  const sum = useQuery({ query: "us_visitor_summary", givens });
-  const homes = useQuery({ query: "us_visitor_homes", givens });
-  const dest = useQuery({ query: "us_visitor_destinations", givens });
-  const s = (sum.rows || [])[0];
+  const q = useQuery({ query: "us_europe", givens });
+  const d = useQuery({ query: "us_europe_destinations", givens });
+  const rows = q.rows || [];
+  const dests = (d.rows || []).map((r) => r.destination_metro).join(", ");
   return (
     <>
-      <h3 className="subtabs">Where Americans visiting Europe come from, and where they go</h3>
+      <h3 className="subtabs">Where Americans flying to Europe come from</h3>
       <div className="grid2">
         <div className="card" style={{ padding: 10 }}>
-          {homes.rows
-            ? <USMap points={homes.rows.map((r) => ({ name: r.home_metro, lat: r.home_lat, lon: r.home_lon,
-                  value: r.visiting_jets_per_year, valueText: (Math.round(r.visiting_jets_per_year * 10) / 10).toString() }))}
-                unit="US jets a year visiting Europe, by owner's home" />
+          {q.rows ? <USMap points={rows.map((r) => ({ name: r.origin_metro, lat: r.origin_lat, lon: r.origin_lon, value: r.typical_flights }))}
+              unit="private jet flights a year to Europe" />
             : <div className="skeleton" style={{ height: 380 }} />}
         </div>
         <div className="card">
-          <h3>Where they go in Europe</h3>
-          <RankList items={(dest.rows || []).map((r) => ({
-            label: r.destination_metro, value: r.typical_flights,
-            right: `peaks ${r.peak && r.peak[0] ? r.peak[0].month_name : "–"}`,
-            title: `${exact(r.typical_flights)} flights a year by visiting US jets`,
-            onPick: () => openDestination(filters, r.destination_metro, "Europe"),
+          <h3>Top 10 US metro areas flying to Europe</h3>
+          <RankList items={rows.slice(0, 10).map((r) => ({
+            key: r.origin_metro,
+            label: <>{r.origin_metro} → <b>{r.top_destination && r.top_destination[0] ? r.top_destination[0].destination_metro : "Europe"}</b></>,
+            value: r.typical_flights,
+            right: `peaks ${peakOf(r)}`,
+            title: `${exact(r.typical_flights)} private jet flights a year from ${r.origin_metro} to Europe; the arrow shows the most frequent destination`,
+            onPick: r.top_destination && r.top_destination[0] ? () => openDestination(filters, r.top_destination[0].destination_metro, "Europe") : undefined,
           }))} />
-          <p className="note">Shannon and Reykjavík are mostly refuelling stops on the way across the Atlantic.</p>
         </div>
       </div>
-      <p className="note">
-        US-registered jets (N-numbers) seen in Europe in at most 3 months of a year: about {s ? round(s.visiting_jets_per_year) : "…"} jets
-        a year. Jets that fly in Europe most of the year are left out (often European owners using a US trust).
-        The map shows the registered owner's home from the FAA aircraft registry, known for {s ? Math.round(100 * s.jets_with_home / s.visiting_jets_per_year) + "%" : "…"} of
-        them: trusts, operators, fractional owners and Delaware companies give no real home. The map shows home areas with at least one visiting jet a year. The registry is today's; the flights span 2022–2026.
-      </p>
+      <p className="note">Private jet flights from US airports to Europe in the latest 12 months (adsb.lol), by the metro area the trip started from; a refuelling stop on the way (for example in Canada, Iceland or Ireland) does not count as the destination.{dests ? ` Top destinations: ${dests}.` : ""}</p>
     </>
   );
 }

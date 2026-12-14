@@ -65,7 +65,7 @@ function Calendar({ d, scale }) {
   );
 }
 
-function EuropeDetails({ givens, name }) {
+function OriginDetails({ givens, name, region }) {
   const o = useQuery({ query: "origins", givens });
   const r = useQuery({ query: "dest_routes", givens });
   const c = useQuery({ query: "origin_coverage", givens });
@@ -88,7 +88,9 @@ function EuropeDetails({ givens, name }) {
           ))}
         </div>
       </div>
-      <p className="note">Flights per year (2022–2025 average) by country of the departure airport. Based on flights with a known departure airport ({share == null ? "about 60%" : Math.round(share * 100) + "% here"}).</p>
+      <p className="note">{region === "US"
+        ? "Flights per year over the latest 12 months, by state of the departure airport, from adsb.lol flight tracks (the arrivals calendar above is FAA data)."
+        : "Flights per year (2022–2025 average) by country of the departure airport, from EUROCONTROL data."} Refuelling stops are left out; based on flights with a known departure airport ({share == null ? "…" : Math.round(share * 100) + "% here"}).</p>
     </section>
   );
 }
@@ -133,9 +135,7 @@ export default function Destination({ givens }) {
             <p className="explain">A typical year. Darker = more arrivals, on the same colour scale as the season calendar, so colours compare across destinations in {REGION_NAME[d.region]}. Framed = peak month.</p>
             <Calendar d={d} scale={scaleFor(scaleQ.rows, d.region)} />
           </section>
-          {d.region === "US"
-            ? <section style={{ marginTop: 40 }}><div className="quiet">Origins and routes are not available for US data: the FAA counts arrivals per airport, not where each flight came from.</div></section>
-            : <EuropeDetails givens={givens} name={d.metro} />}
+          <OriginDetails givens={givens} name={d.metro} region={d.region} />
         </>
       )}
 

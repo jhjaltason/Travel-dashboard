@@ -1,7 +1,7 @@
-##" Private jet travel as a proxy for high-end travelers: where they are based, where they go, and when. Europe from EUROCONTROL flight data (Jan 2022 – Sep 2026), US from FAA business jet counts (Jan 2022 – Oct 2026) and the FAA aircraft registry, grouped into metro areas.
+##" Private jet travel as a proxy for high-end travelers: where they are based, where they go, and when. Europe from EUROCONTROL flight data (Jan 2022 – Sep 2026), US from FAA business jet counts (Jan 2022 – Oct 2026, season and growth) and adsb.lol flight tracks (routes and home bases, latest 12 months), grouped into metro areas.
 ## dataset { title="Private Jet Travel" }
 
 // The published query surface: only what this file exports is live.
 // The *_sql and *_file sources stay internal to the model.
-import { destination_months, client_months, europe_flights, us_visitors, airport_metro } from "travel.malloy"
-export { destination_months, client_months, europe_flights, us_visitors, airport_metro }
+import { destination_months, routes, airport_metro } from "travel.malloy"
+export { destination_months, routes, airport_metro }

@@ -35,6 +35,12 @@ import duckdb
 from private_jets import FILTERS, ROOT, create_private_jet_view, sql_literal
 
 DATA = ROOT / "data"
+
+
+def HAV(a, b, c, d):
+    """SQL for the great-circle distance in km between (a, b) and (c, d) (lat, lon columns)."""
+    return (f"(12742 * asin(sqrt(pow(sin(radians({c} - {a}) / 2), 2) + cos(radians({a})) * cos(radians({c}))"
+            f" * pow(sin(radians({d} - {b}) / 2), 2))))")
 OUT = DATA / "europe_private_jets.parquet"
 
 con = duckdb.connect()

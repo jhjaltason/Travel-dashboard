@@ -7,11 +7,10 @@ import "storage.malloy"
 #(agent) they are left out of destinations and client areas.
 #(agent) Keyed by (region, airport_code). Europe codes are ICAO (LFMN); US codes are FAA (TEB).
 #(agent) Airports not listed in filters/metro_areas.csv count under their own city as business
-#(agent) (in_metro_file = false). A future FAA city-pair source should join this twice, on
-#(agent) region = 'US' and each end's FAA code, to get origin and destination metros.
+#(agent) (in_metro_file = false). adsb.lol US airports use the same FAA codes (KTEB -> TEB).
 #(agent) Columns: `region` (Europe | US), `airport_code`, `airport_name`, `city`, `place` (country or state),
 #(agent) `lat`/`lon` (airport), `metro_lat`/`metro_lon` (metro average), `in_metro_file`.
-source: airport_metro is airport_metro_sql extend {
+source: airport_metro is airport_metro_file extend {
   #" Metro area: nearby airports grouped (London = Luton, Farnborough, Biggin Hill, ...).
   dimension: metro is metro_area
   #" leisure (holiday places) or business (cities), from filters/metro_areas.csv.
@@ -23,7 +22,9 @@ source: airport_metro is airport_metro_sql extend {
 
 #" Private jet / business jet arrivals by metro area and month, Europe and US, Jan 2022 to the latest month.
 #(agent) Grain: one row per region, airport and month. Europe counts private jet flights with a known
-#(agent) arrival airport (OPDI); US counts FAA business jet arrivals (military left out). The two count
+#(agent) arrival airport (OPDI), leaving out technical stops (the jet leaves again within 3 hours and the
+#(agent) stop is on the way, e.g. to refuel); US counts FAA business jet arrivals (military left out).
+#(agent) adsb.lol is never added to these counts. The two count
 #(agent) different things: NEVER add or rank Europe and US together; group by or filter on `region`.
 #(agent) Seasonality: use `typical_arrivals` grouped by `month_num`/`month_name` (average of the full
 #(agent) years 2022-2025). Ungrouped by month it is the average per year.
@@ -33,11 +34,11 @@ source: airport_metro is airport_metro_sql extend {
 #(agent) the latest month vs the same months of 2025) is reliable for the US only: Europe 2026 is likely
 #(agent) undercounted (aircraft type fill drops from Dec 2025).
 #(agent) Airports that are not in filters/metro_areas.csv and are small and far from any metro area
-#(agent) are left out of this source (see storage.malloy).
+#(agent) are left out of this source (see scripts/build_site_data.py).
 #(agent) Europe months with missing days are scaled up to a full month in every measure except `arrivals`.
 #(agent) Columns: `region` (Europe | US), `month_start` (first day of the month), `month_num` (1-12),
 #(agent) `year_num`, `latest_month` (last month with data for the region), `airport_code`.
-source: destination_months is destination_months_sql extend {
+source: destination_months is destination_months_file extend {
   join_one: ap is airport_metro on ap.region = region and ap.airport_code = airport_code
   where: ap.metro is not null
 
@@ -131,103 +132,68 @@ source: destination_months is destination_months_sql extend {
 
 }
 
-#" Where likely clients are based, by metro area and month (Europe: jets' home bases; US: departures).
-#(agent) Grain: one row per region, airport and month. Europe: private jet flights flown by jets whose
-#(agent) estimated home base (the airport the jet uses most over 12 months) is this airport.
-#(agent) US: FAA business jet departures from this airport (military left out).
-#(agent) This is a proxy for where high-end travelers live, not customer data. Never add Europe and US.
-#(agent) Columns: `region` (Europe | US), `month_start`, `month_num` (1-12), `year_num`, `airport_code`.
-source: client_months is client_months_sql extend {
-  join_one: ap is airport_metro on ap.region = region and ap.airport_code = airport_code
-  where: ap.metro is not null
+#" Private jet flights between metro areas per month, with each jet's home base: routes and where clients are based.
+#(agent) Two sources that are NEVER added together: `source` = 'OPDI' (Europe, Jan 2022 on) and 'adsb' (adsb.lol,
+#(agent) the latest 12 months). `region` is 'Europe' for OPDI flights and 'US' for adsb.lol flights within the US;
+#(agent) US -> Europe flights are `route_set` = 'US-Europe' (region null). Always filter on region or route_set.
+#(agent) `typical_flights` = flights per year: OPDI averages 2022-2025, adsb.lol uses its latest 12 months.
+#(agent) Never compute growth from adsb.lol (its receiver coverage grows over time).
+#(agent) Routes use `is_visit` (technical stops left out; the route starts where the jet came from before
+#(agent) a stop), flights with known airports, and different origin and destination metro areas.
+#(agent) `client_metro` is the jet's estimated home base (airport it used most over 12 months, never the
+#(agent) one it flies to): a proxy for where travelers are based, not customer data.
+source: routes is route_months_file extend {
+  join_one: origin_ap is airport_metro on origin_ap.region = origin_region and origin_ap.airport_code = origin_code
+  join_one: dest_ap is airport_metro on dest_ap.region = dest_region and dest_ap.airport_code = dest_code
+  join_one: home_ap is airport_metro on home_ap.region = home_region and home_ap.airport_code = home_code
 
-  #" Likely client metro area.
-  dimension: metro is ap.metro
-  #" leisure or business.
-  dimension: kind is ap.kind
-  #" Country (Europe) or state (US).
-  dimension: metro_country_or_state is ap.metro_country_or_state
-  #" Map position.
-  dimension: metro_lat is ap.metro_lat
-  #" Map position.
-  dimension: metro_lon is ap.metro_lon
-  #" True for the full base years 2022-2025.
-  dimension: is_base_year is year_num >= 2022 and year_num <= 2025
-  internal dimension: adjusted is flight_count_adjusted
-  internal dimension: raw_count is flight_count
-
-  #" Flights as counted in the data (Europe: by jets based here; US: departures).
-  measure: client_flights is raw_count.sum()
-  #" Typical flights: average per year over 2022-2025, or per calendar month when grouped by month.
-  measure: typical_client_flights is adjusted.sum() { where: is_base_year } / 4
-  #" US only: business jet departures to a foreign airport per year (FAA flight type "US to Foreign"),
-  #" 2022-2025 average, or per calendar month when grouped by month. Abroad includes Canada, Mexico and the Caribbean.
-  measure: typical_abroad_departures is abroad_count.sum() { where: is_base_year } / 4
-}
-
-#" Europe only: one row per private jet flight, with origin, destination and home-base metro areas.
-#(agent) Routes and origins exist ONLY for Europe; the FAA data has no city pairs.
-#(agent) `origin_metro` is the real departure airport's metro and is empty for about 42% of flights.
-#(agent) Routes and origin shares must use flights with a known origin, and say so.
-#(agent) `client_metro` is estimated from the jet's home base (most-used airport over 12 months).
-#(agent) Seasonal measures do not correct for missing days (use destination_months for that).
-source: europe_flights is europe_flights_file extend {
-  primary_key: flight_id
-  join_one: origin_ap is airport_metro on origin_ap.region = 'Europe' and origin_ap.airport_code = known_origin
-  join_one: arrival_ap is airport_metro on arrival_ap.region = 'Europe' and arrival_ap.airport_code = arrival_airport
-  join_one: home_ap is airport_metro on home_ap.region = 'Europe' and home_ap.airport_code = home_base_estimated
-
-  #" Always Europe: this source has the EUROCONTROL data only.
-  dimension: region is 'Europe'
-  #" Metro area of the real departure airport (empty when unknown).
+  #" Europe (OPDI flights) or US (adsb.lol flights within the US); empty for flights between regions.
+  dimension: region is pick 'Europe' when route_set = 'Europe' pick 'US' when route_set = 'US' else null
+  #" Metro area the trip started from (before any technical stop).
   dimension: origin_metro is origin_ap.metro
-  #" Country of the real departure airport (known even when the airport is left out of the metro areas).
+  #" Country (Europe) or state (US) of the departure airport, known even outside the metro areas.
   dimension: origin_country is origin_ap.place
+  #" Map position of the origin metro area.
+  dimension: origin_lat is origin_ap.metro_lat
+  #" Map position of the origin metro area.
+  dimension: origin_lon is origin_ap.metro_lon
   #" Destination metro area.
-  dimension: destination_metro is arrival_ap.metro
+  dimension: destination_metro is dest_ap.metro
   #" Destination: leisure or business.
-  dimension: destination_kind is arrival_ap.kind
-  #" Country of the destination.
-  dimension: destination_country is arrival_ap.metro_country_or_state
+  dimension: destination_kind is dest_ap.kind
+  #" Country (Europe) or state (US) of the destination.
+  dimension: destination_country is dest_ap.metro_country_or_state
   #" Likely client metro: the metro of the jet's estimated home base.
   dimension: client_metro is home_ap.metro
-  #" Country of the jet's estimated home base.
+  #" Country (Europe) or state (US) of the jet's home base.
   dimension: client_country is home_ap.metro_country_or_state
+  #" Map position of the client metro area.
+  dimension: client_lat is home_ap.metro_lat
+  #" Map position of the client metro area.
+  dimension: client_lon is home_ap.metro_lon
   #" True when the departure airport is known.
-  dimension: has_known_origin is known_origin is not null
-  #" Month of the year, 1 = January.
-  dimension: month_num is month(`date`)
+  dimension: has_known_origin is origin_code is not null
+  #" True for a real visit; false for a technical stop (refuelling on the way).
+  dimension: is_visit is not is_technical_stop
   #" Short month name.
-  dimension: month_name is pick 'Jan' when month(`date`) = 1 pick 'Feb' when month(`date`) = 2
-    pick 'Mar' when month(`date`) = 3 pick 'Apr' when month(`date`) = 4 pick 'May' when month(`date`) = 5
-    pick 'Jun' when month(`date`) = 6 pick 'Jul' when month(`date`) = 7 pick 'Aug' when month(`date`) = 8
-    pick 'Sep' when month(`date`) = 9 pick 'Oct' when month(`date`) = 10 pick 'Nov' when month(`date`) = 11
+  dimension: month_name is pick 'Jan' when month_num = 1 pick 'Feb' when month_num = 2
+    pick 'Mar' when month_num = 3 pick 'Apr' when month_num = 4 pick 'May' when month_num = 5
+    pick 'Jun' when month_num = 6 pick 'Jul' when month_num = 7 pick 'Aug' when month_num = 8
+    pick 'Sep' when month_num = 9 pick 'Oct' when month_num = 10 pick 'Nov' when month_num = 11
     else 'Dec'
-  #" Calendar year.
-  dimension: year_num is year(`date`)
-  #" True for the full base years 2022-2025.
-  dimension: is_base_year is year(`date`) >= 2022 and year(`date`) <= 2025
 
-  #" Private jet flights.
-  measure: flights is count()
-  #" Typical flights per year (average 2022-2025), or per calendar month when grouped by month.
-  measure: typical_flights is count() { where: is_base_year } / 4
-  #" Different aircraft.
-  measure: jets is count(icao24)
-  #" Share of flights with a known departure airport.
-  measure: known_origin_share is count() { where: has_known_origin } / nullif(count(), 0)
+  #" Flights as counted in the data.
+  measure: flight_count is flights.sum()
+  #" Flights per year (OPDI: 2022-2025 average; adsb.lol: latest 12 months), or per calendar month when grouped by month.
+  measure: typical_flights is sum(flights_adjusted * typical_weight)
+  #" Share of visits with a known departure airport.
+  measure: known_origin_share is flights.sum() { where: has_known_origin and is_visit } / nullif(flights.sum() { where: is_visit }, 0)
+  #" Share of flights with both airports known.
+  measure: both_ends_share is flights.sum() { where: has_known_origin and dest_code is not null } / nullif(flights.sum(), 0)
 
-  #" Top routes between metro areas (known departures only), typical flights per year.
-  view: top_routes is {
-    where: origin_metro is not null and destination_metro is not null and origin_metro != destination_metro
-    group_by: origin_metro, destination_metro
-    aggregate: typical_flights
-    order_by: typical_flights desc
-    limit: 10
-  }
-  #" Top 10 routes with their peak month (the calendar month with the most flights, 2022-2025).
+  #" Top 10 routes between metro areas, with their peak month. Visits only, different metro areas.
   view: top_routes_with_peak is {
-    where: origin_metro is not null and destination_metro is not null and origin_metro != destination_metro
+    where: is_visit and origin_metro is not null and destination_metro is not null and origin_metro != destination_metro
     group_by: origin_metro, destination_metro
     aggregate: typical_flights
     nest: peak is {
@@ -239,64 +205,11 @@ source: europe_flights is europe_flights_file extend {
     order_by: typical_flights desc
     limit: 10
   }
-}
-
-#" Visiting US-registered jets in Europe: one row per flight, with the owner's US home area (FAA registry).
-#(agent) "Visiting" = an N-registered jet seen in Europe in at most 3 months of that year; N jets
-#(agent) that fly in Europe most of the year are left out (often European owners using a US trust).
-#(agent) The owner's home comes from TODAY's FAA registry, so it can differ from the owner at the time
-#(agent) of the flight. Use `home_metro` only where `home_known` is true: trusts, operators, fractional
-#(agent) owners, Delaware registered agents and jets no longer registered have no usable home.
-#(agent) Use `visiting_jets_per_year` to count jets and `typical_flights` to count flights.
-source: us_visitors is us_visitors_sql extend {
-  primary_key: flight_id
-  join_one: arrival_ap is airport_metro on arrival_ap.region = 'Europe' and arrival_ap.airport_code = arrival_airport
-
-  #" European destination metro area.
-  dimension: destination_metro is arrival_ap.metro
-  #" Destination: leisure or business.
-  dimension: destination_kind is arrival_ap.kind
-  #" Country of the destination.
-  dimension: destination_country is arrival_ap.metro_country_or_state
-  #" Month of the year, 1 = January.
-  dimension: month_num is month(`date`)
-  #" Short month name.
-  dimension: month_name is pick 'Jan' when month(`date`) = 1 pick 'Feb' when month(`date`) = 2
-    pick 'Mar' when month(`date`) = 3 pick 'Apr' when month(`date`) = 4 pick 'May' when month(`date`) = 5
-    pick 'Jun' when month(`date`) = 6 pick 'Jul' when month(`date`) = 7 pick 'Aug' when month(`date`) = 8
-    pick 'Sep' when month(`date`) = 9 pick 'Oct' when month(`date`) = 10 pick 'Nov' when month(`date`) = 11
-    else 'Dec'
-  #" True for the full base years 2022-2025.
-  dimension: is_base_year is year_num >= 2022 and year_num <= 2025
-  internal dimension: jet_year is concat(registration, '-', year_num::string)
-
-  #" Flights in Europe by visiting US jets.
-  measure: flights is count()
-  #" Flights per year (2022-2025 average), or per calendar month when grouped by month.
-  measure: typical_flights is count() { where: is_base_year } / 4
-  #" Different visiting US jets per year (2022-2025 average).
-  measure: visiting_jets_per_year is count(jet_year) { where: is_base_year } / 4
-
-  #" Where the owners of visiting US jets are based (only jets with a known home).
-  view: home_areas is {
-    where: home_known and home_metro is not null
-    group_by: home_metro, home_lat, home_lon
-    aggregate: visiting_jets_per_year
-    order_by: visiting_jets_per_year desc
-  }
-  #" Top European destinations of visiting US jets, with their peak month.
-  view: top_destinations is {
-    where: destination_metro is not null
-    group_by: destination_metro, destination_kind
+  #" Where the jets are based: flights per year by jets whose home base is in each metro area (visits only).
+  view: home_bases is {
+    where: is_visit and client_metro is not null
+    group_by: client_metro, client_country, client_lat, client_lon
     aggregate: typical_flights
-    nest: peak is {
-      group_by: month_num, month_name
-      aggregate: typical_flights
-      order_by: typical_flights desc
-      limit: 1
-    }
     order_by: typical_flights desc
-    limit: 10
   }
 }
-

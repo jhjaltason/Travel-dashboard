@@ -226,9 +226,10 @@ export function About({ rows }) {
   const latest = Object.fromEntries((rows || []).map((r) => [r.region, r.latest_data_month]));
   return (
     <div className="about">
-      About the data · Europe: EUROCONTROL private jet flights, to {monthLabel(latest.Europe) || "…"} · US: FAA business
-      jet arrivals and departures, to {monthLabel(latest.US) || "…"} · Owners of US jets: FAA aircraft registry · Airports: OurAirports,
-      grouped into metro areas · Typical = 2022–2025 average.
+      About the data · Europe: EUROCONTROL OPDI private jet flights, to {monthLabel(latest.Europe) || "…"} (season calendar, routes,
+      home bases) · US: FAA business jet arrivals, to {monthLabel(latest.US) || "…"} (season calendar, growth) and adsb.lol flight
+      tracks, ODbL (routes, home bases, flights to Europe) · Airports: OurAirports, grouped into metro areas · Typical = 2022–2025
+      average; adsb.lol = latest 12 months · Refuelling stops left out.
     </div>
   );
 }

@@ -19,13 +19,18 @@ Steps
   4. Departure / arrival airport = the nearest OurAirports airport (large, medium or
      small; small ones count double the distance) within 15 km of the first / last
      point, if that point is on the ground or within 3,000 ft of the airport's
-     elevation. Otherwise the end is unknown (the tracker lost the aircraft in the air).
+     elevation (tier "low"); else the nearest within 25 km if the point is within
+     6,000 ft of it (tier "near", for mountain airports where receivers lose the jet
+     behind ridges); else, for high mountain airports only (4,000 ft+, medium/large),
+     the nearest within 60 km if the point is below 22,000 ft (tier "mountain").
+     Otherwise the end is unknown (lost in the air).
   5. A flight still in the air at the start or end of the day is marked open_start /
      open_end; scripts/adsb_combine.py stitches those across midnight.
 
 Output: <out_dir>/adsb_<YYYY-MM-DD>.parquet with one row per flight:
   day, hex, registration, typecode, dep_airport, dep_time, arr_airport, arr_time,
-  dep_low, arr_low, open_start, open_end, max_alt_ft, release
+  dep_low, arr_low, open_start, open_end, max_alt_ft, dep_tier, arr_tier ('low' | 'near' | 'mountain' | empty),
+  dep_lat, dep_lon, dep_alt_ft, arr_lat, arr_lon, arr_alt_ft (first / last tracked point), release
 No owner names are stored.
 
 Usage: python3 scripts/adsb_day.py 2026-12-11 out_dir [--plan plan.json] [--aircraft-db aircraft.csv.gz] [--airports airports.csv]
@@ -57,6 +62,18 @@ LEG_GAP_LOW = 20 * 60        # s without data, low on both sides -> landed in be
 LEG_GAP_ANY = 6 * 3600       # s without data at any altitude -> new flight
 LOW_ABOVE_AIRPORT = 3000     # ft above airport elevation that still counts as "at the airport"
 AIRPORT_RADIUS_KM = 15
+# Second tier, for mountain airports (Aspen, Vail, Sun Valley): receivers lose jets behind the
+# ridges before they are that low. A track that ENDS (or starts) within 25 km of an airport
+# and at most 6,000 ft above it is taken to land (take off) there.
+NEAR_ABOVE_AIRPORT = 6000
+NEAR_RADIUS_KM = 25
+# Third tier, high mountain airports only (elevation 4,000 ft+, medium/large): in the Rockies
+# tracks often vanish at 15-20,000 ft, 20-50 km out. A track ending below 22,000 ft within
+# 60 km of such an airport, at most 15,000 ft above it, lands (takes off) at the nearest one.
+MOUNTAIN_MIN_ELEV = 4000
+MOUNTAIN_RADIUS_KM = 60
+MOUNTAIN_ABOVE_AIRPORT = 15000
+MOUNTAIN_MAX_ALT = 22000
 EDGE_S = 15 * 60             # a flight airborne within 15 min of midnight is "open"
 
 
@@ -139,13 +156,15 @@ class Airports:
         for ident, lat, lon, elev, small in rows:
             self.grid.setdefault((int(math.floor(lat)), int(math.floor(lon))), []).append((ident, lat, lon, float(elev), small))
 
-    def nearest(self, lat, lon):
+    def nearest(self, lat, lon, radius=AIRPORT_RADIUS_KM, mountain=False):
         best = None
         for dy in (-1, 0, 1):
             for dx in (-1, 0, 1):
                 for a in self.grid.get((int(math.floor(lat)) + dy, int(math.floor(lon)) + dx), ()):
+                    if mountain and (a[4] or a[3] < MOUNTAIN_MIN_ELEV):
+                        continue
                     km = haversine(lat, lon, a[1], a[2])
-                    if km > AIRPORT_RADIUS_KM:
+                    if km > radius:
                         continue
                     score = km * (2 if a[4] else 1)
                     if best is None or score < best[0]:
@@ -178,12 +197,19 @@ def split_legs(pts):
 
 
 def end_airport(p, airports):
-    """Airport for a leg's first or last point, if the point is low near an airport."""
+    """(airport, low, tier) for a leg's first or last point. tier 'low': on the ground or within
+    3,000 ft of an airport within 15 km; tier 'near': within 6,000 ft of one within 25 km."""
     a = airports.nearest(p[1], p[2])
-    if not a:
-        return None, False
-    low = p[4] or (p[3] is not None and p[3] - a[3] <= LOW_ABOVE_AIRPORT)
-    return (a[0] if low else None), bool(low)
+    if a and (p[4] or (p[3] is not None and p[3] - a[3] <= LOW_ABOVE_AIRPORT)):
+        return a[0], True, "low"
+    b = airports.nearest(p[1], p[2], NEAR_RADIUS_KM)
+    if b and p[3] is not None and p[3] - b[3] <= NEAR_ABOVE_AIRPORT:
+        return b[0], True, "near"
+    if p[3] is not None and p[3] <= MOUNTAIN_MAX_ALT:
+        c = airports.nearest(p[1], p[2], MOUNTAIN_RADIUS_KM, mountain=True)
+        if c and p[3] - c[3] <= MOUNTAIN_ABOVE_AIRPORT:
+            return c[0], True, "mountain"
+    return None, False, None
 
 
 def process_trace(obj, meta, airports, day_start, day_end, rows, release):
@@ -213,12 +239,13 @@ def process_trace(obj, meta, airports, day_start, day_end, rows, release):
         max_alt = max(alts) if alts else None
         if dur < 600 or haversine(first[1], first[2], last[1], last[2]) < 20 or (max_alt is not None and max_alt < 3000):
             continue
-        dep, dep_low = end_airport(first, airports)
-        arr, arr_low = end_airport(last, airports)
+        dep, dep_low, dep_tier = end_airport(first, airports)
+        arr, arr_low, arr_tier = end_airport(last, airports)
         open_start = (not first[4]) and first[0] - day_start < EDGE_S and not dep_low
         open_end = (not last[4]) and day_end - last[0] < EDGE_S and not arr_low
         rows.append((meta[0] or obj.get("r"), meta[1] or obj.get("t"), obj["icao"].lower(),
-                     dep, first[0], arr, last[0], dep_low, arr_low, open_start, open_end, max_alt))
+                     dep, first[0], arr, last[0], dep_low, arr_low, open_start, open_end, max_alt,
+                     dep_tier, arr_tier, first[1], first[2], first[3], last[1], last[2], last[3]))
 
 
 def main():
@@ -282,12 +309,14 @@ def main():
     out = out_dir / f"adsb_{args.day}.parquet"
     con = duckdb.connect()
     con.execute("""CREATE TABLE f (registration VARCHAR, typecode VARCHAR, hex VARCHAR, dep_airport VARCHAR, dep_epoch DOUBLE,
-        arr_airport VARCHAR, arr_epoch DOUBLE, dep_low BOOLEAN, arr_low BOOLEAN, open_start BOOLEAN, open_end BOOLEAN, max_alt_ft DOUBLE)""")
+        arr_airport VARCHAR, arr_epoch DOUBLE, dep_low BOOLEAN, arr_low BOOLEAN, open_start BOOLEAN, open_end BOOLEAN, max_alt_ft DOUBLE,
+        dep_tier VARCHAR, arr_tier VARCHAR, dep_lat DOUBLE, dep_lon DOUBLE, dep_alt_ft DOUBLE, arr_lat DOUBLE, arr_lon DOUBLE, arr_alt_ft DOUBLE)""")
     if rows:
-        con.executemany("INSERT INTO f VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        con.executemany("INSERT INTO f VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     con.execute(f"""COPY (SELECT DATE '{args.day}' AS day, hex, registration, typecode,
         dep_airport, to_timestamp(dep_epoch)::TIMESTAMP AS dep_time, arr_airport, to_timestamp(arr_epoch)::TIMESTAMP AS arr_time,
-        dep_low, arr_low, open_start, open_end, max_alt_ft, '{tag}' AS release
+        dep_low, arr_low, open_start, open_end, max_alt_ft, dep_tier, arr_tier,
+        dep_lat, dep_lon, dep_alt_ft, arr_lat, arr_lon, arr_alt_ft, '{tag}' AS release
         FROM f ORDER BY hex, dep_time) TO '{out}' (FORMAT parquet, COMPRESSION zstd)""")
     both = sum(1 for r in rows if r[3] and r[5])
     print(f"{args.day}: {seen:,} aircraft in the release, {opened:,} private jet traces opened, {len(rows):,} flights "

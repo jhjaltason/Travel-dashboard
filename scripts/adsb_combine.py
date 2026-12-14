@@ -27,6 +27,9 @@ Usage: python3 scripts/adsb_combine.py <dir with adsb_*.parquet> data/airports.p
 import sys
 
 import duckdb
+from pathlib import Path
+
+CHANGES = Path(__file__).resolve().parent.parent / 'filters' / 'faa_code_changes.csv'
 
 
 def main(day_dir, airports, out):
@@ -128,9 +131,11 @@ def main(day_dir, airports, out):
       SELECT ident,
         CASE WHEN iso_country IN ('US', 'PR', 'VI', 'GU', 'AS', 'MP') THEN 'US'
              WHEN left(ident, 1) IN ('E', 'L') THEN 'Europe' ELSE 'Other' END AS region,
-        CASE WHEN iso_country IN ('US', 'PR', 'VI', 'GU', 'AS', 'MP') AND coalesce(local_code, '') <> '' THEN local_code
-             ELSE ident END AS code
-      FROM read_parquet('{airports}')""")
+        CASE WHEN iso_country IN ('US', 'PR', 'VI', 'GU', 'AS', 'MP') AND coalesce(local_code, '') <> ''
+             THEN coalesce(ch.old_code, local_code) ELSE ident END AS code
+      FROM read_parquet('{airports}')
+      -- FAA renamed some airports (PBI -> DJT); the FAA data keeps the old code, so use it here too
+      LEFT JOIN read_csv('{CHANGES}', all_varchar = true) ch ON ch.new_code = local_code""")
     con.execute(f"""
       COPY (
         SELECT fl.day, fl.hex, fl.registration, fl.typecode, fl.dep_time, fl.arr_time,
@@ -149,6 +154,11 @@ def main(day_dir, airports, out):
         WHERE fl.dep_airport IS NOT NULL OR fl.arr_airport IS NOT NULL
         ORDER BY fl.day, fl.hex
       ) TO '{out}' (FORMAT parquet, COMPRESSION zstd)""")
+    faa = Path(airports).parent / "faa_business_jets.parquet"
+    if faa.exists():
+        m = con.execute(f"""SELECT count(*) FILTER (WHERE arr_code IN (SELECT DISTINCT airport_key FROM read_parquet('{faa}'))), count(*)
+                            FROM '{out}' WHERE arr_region = 'US'""").fetchone()
+        print(f"rule 6, airport codes: {100 * m[0] / max(1, m[1]):.1f}% of adsb.lol US arrivals have an FAA code that is in the FAA data")
     n, both = con.execute(f"SELECT count(*), count(*) FILTER (WHERE dep_code IS NOT NULL AND arr_code IS NOT NULL) FROM '{out}'").fetchone()
     print(f"wrote {out}: {n:,} flights, {100 * both / max(1, n):.1f}% with both airports known")
 
