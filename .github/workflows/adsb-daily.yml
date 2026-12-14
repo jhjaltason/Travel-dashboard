@@ -1,4 +1,4 @@
-# Daily: process yesterday's adsb.lol release (and the day before, in case it came late),
+# Daily: process the last 3 days of adsb.lol (releases can come late, or be replaced by a bigger one),
 # add it to the adsb-days release, combine all days, rebuild the site data and the site.
 name: adsb.lol daily
 on:
@@ -23,25 +23,23 @@ jobs:
         with:
           node-version: "22"
       - run: pip install duckdb && npm install -g @malloydata/malloyyo
-      - name: Process yesterday and the day before
+      - name: Install the dashboard's map libraries (package-lock.json)
+        run: npm ci
+      - name: Process the last 3 days (new or changed releases)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p days new
           gh release download adsb-days --pattern 'adsb_*.parquet' --dir days || true
-          for n in 1 2; do
-            day=$(date -u -d "-$n day" +%F)
-            if [ ! -f "days/adsb_$day.parquet" ]; then
-              python3 scripts/adsb_day.py "$day" new || echo "::warning::$day not processed"
-            fi
-          done
+          python3 scripts/adsb_update.py days new --back 3
+          rm -rf new/_work
           if ls new/adsb_*.parquet >/dev/null 2>&1; then
             gh release upload adsb-days new/adsb_*.parquet --clobber
             cp new/adsb_*.parquet days/
           fi
       - name: Combine the latest 365 days
         run: |
-          cutoff=$(date -u -d "-366 day" +%F)
+          cutoff=$(date -u -d "-365 day" +%F)
           for f in days/adsb_*.parquet; do d=$(basename "$f" .parquet); d=${d#adsb_}; [[ "$d" < "$cutoff" ]] && rm "$f"; done
           mkdir -p data
           python3 scripts/adsb_combine.py days docs/data/airports.parquet data/adsb_flights.parquet
@@ -53,4 +51,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs
           git diff --cached --quiet || git commit -m "Daily adsb.lol update $(date -u +%F)"
+          git pull --rebase origin main
           git push
