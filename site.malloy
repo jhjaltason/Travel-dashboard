@@ -24,3 +24,6 @@ source: client_homes is client_homes_file
 
 #" Latest months with data.
 source: about is about_file
+
+#" Market size: private jet trips a year per region, same source and rule for both (adsb.lol).
+source: market is market_file

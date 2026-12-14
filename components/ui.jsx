@@ -49,6 +49,12 @@ export function green(t) {
   const i = Math.min(GREENS.length - 2, Math.floor(t)), f = t - i;
   return `rgb(${GREENS[i].map((v, k) => Math.round(v + (GREENS[i + 1][k] - v) * f)).join(",")})`;
 }
+// ── Season greens: 5 steps from light (#c7e9c0) to dark (#00592d) ──────
+// Used per destination: its quietest month gets the lightest green, its busiest the darkest.
+export const SEASON_GREENS = ["#c7e9c0", "#8fcf8a", "#52ad5f", "#237f3f", "#00592d"];
+export const seasonInk = (step) => (step >= 2 ? "white" : "#163d26");
+export const seasonStep = (v, lo, hi) => (hi > lo ? Math.min(4, Math.floor(((v - lo) / (hi - lo)) * 5)) : 4);
+
 // ── 7-step ColorBrewer YlGn: almost white -> yellow -> dark green ───────
 export const YLGN = ["#ffffcc", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238443", "#005a32"];
 export const ylgnInk = (step) => (step >= 4 ? "white" : "#163d26");
@@ -249,14 +255,25 @@ function BubbleMap({ geo, points, onPick, color = BRAND, labels = 8, unit = "fli
 }
 
 // ── "About the data" ────────────────────────────────────────────────
+// Data sources footer, on every page. adsb.lol data is used under the Open Database License
+// (ODbL 1.0), which asks for attribution with a link to the source and to the license.
 export function About({ rows }) {
   const latest = Object.fromEntries((rows || []).map((r) => [r.region, r.latest_data_month]));
+  const a = (href, text) => <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>{text}</a>;
   return (
-    <div className="about">
-      About the data · Europe: EUROCONTROL OPDI private jet flights, to {monthLabel(latest.Europe) || "…"} (season calendar, routes,
-      home bases) · US: FAA business jet arrivals, to {monthLabel(latest.US) || "…"} (season calendar, growth) and adsb.lol flight
-      tracks, ODbL (routes, home bases, flights to Europe) · Airports: OurAirports, grouped into metro areas · Typical = 2022–2025
-      average; adsb.lol = latest 12 months · Refuelling stops left out.
+    <div className="about" style={{ fontSize: 12, color: "#8a8f98" }}>
+      <div>
+        Data: OPDI flight data ({a("https://www.opdi.aero/", "EUROCONTROL")}), {a("https://aspm.faa.gov/tfms/sys/Main.asp", "FAA TFMSC")},{" "}
+        {a("https://adsb.lol/", "adsb.lol")} ({a("https://opendatacommons.org/licenses/odbl/1-0/", "Open Database License, ODbL")}),{" "}
+        {a("https://ourairports.com/data/", "OurAirports")}. Updated daily.
+      </div>
+      {rows && rows.length ? (
+        <div style={{ marginTop: 4 }}>
+          Latest data: Europe (OPDI) {monthLabel(latest.Europe) || "…"} · US (FAA) {monthLabel(latest.US) || "…"} · adsb.lol {monthLabel(latest.adsb) || "…"}.
+          Typical year = 2022–2025 average (OPDI, FAA) or latest 12 months (adsb.lol). Refuelling stops left out.
+          The adsb.lol flight data is made available under the ODbL; derived tables on this site are shared under the same license.
+        </div>
+      ) : null}
     </div>
   );
 }

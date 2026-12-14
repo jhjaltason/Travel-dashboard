@@ -36,8 +36,9 @@ query: origin_coverage is dest_info -> {
   group_by: known_origin_share
 }
 
-#" Every destination, for the picker (grouped by country or state).
+#" Destinations with 100+ arrivals a year, for the picker (grouped by country or state).
 query: metro_list is dest_info -> {
+  where: typical_arrivals >= 100
   group_by: region, metro, kind, country, typical_arrivals
   order_by: typical_arrivals desc
   limit: 1000
@@ -45,3 +46,15 @@ query: metro_list is dest_info -> {
 
 #" Latest month with data per source.
 query: about_rows is about -> { group_by: region, latest_data_month is latest_month }
+
+#" Destinations with 100+ arrivals a year and their months, for the overview cards when no destination is chosen.
+query: dest_cards is dest_months -> {
+  where: info.typical_arrivals >= 100
+  group_by: region, metro, country is info.country, year_arrivals is info.typical_arrivals
+  nest: by_month is {
+    group_by: month_num, typical_arrivals
+    order_by: month_num
+  }
+  order_by: year_arrivals desc
+  limit: 1000
+}

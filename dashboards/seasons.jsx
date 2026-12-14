@@ -2,26 +2,28 @@ import React from "react";
 import { useQuery, useUrlState, filters } from "@malloyyo/dashboard";
 import {
   Page, Tabs, Bars, EuropeMap, USMap, About, WhenVisible, openDestination, round, exact, pct,
-  YLGN, quantileBounds, stepOf, MONTHS, MONTHS_LONG, CURRENT_MONTH, REGION_NAME, UNIT, BRAND,
+  SEASON_GREENS, seasonStep, MONTHS, MONTHS_LONG, CURRENT_MONTH, REGION_NAME, UNIT, BRAND,
 } from "../components/ui.jsx";
 
 const HEAT_CSS = `
-.pj .heat { display: grid; grid-template-columns: minmax(215px, 1.5fr) repeat(12, minmax(30px, 1fr)) minmax(110px, 1fr);
-  gap: 5px; align-items: center; min-width: 820px; }
-.pj .heat .mh { font-size: 12px; font-weight: 650; color: var(--soft); text-align: center; padding-bottom: 4px; }
-.pj .heat .mh.now { color: var(--brand); }
-.pj .heat .mh.now::after { content: ""; display: block; width: 6px; height: 6px; border-radius: 3px; background: var(--brand); margin: 3px auto 0; }
-.pj .heat .dest { font-size: 14.5px; font-weight: 650; padding-right: 8px; line-height: 1.2; }
-.pj .heat .cell { height: 34px; border-radius: 8px; transition: transform .12s; }
-.pj .heat .cell:hover { transform: scale(1.08); }
-.pj .heat .cell.peak { box-shadow: inset 0 0 0 3px var(--dash-fg); }
-.pj .heat .cell.nowcol { outline: 1.5px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 1px; }
-.pj .heat .size { display: flex; align-items: center; gap: 8px; padding-left: 8px; }
-.pj .heat .size div { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--dash-fg) 22%, transparent); }
-.pj .heat .size span { font-size: 13px; font-weight: 700; color: var(--soft); }
+.pj .heat { display: grid; grid-template-columns: minmax(225px, 1.5fr) repeat(12, minmax(46px, 1fr)) minmax(140px, 1fr);
+  column-gap: 4px; row-gap: 0; align-items: stretch; min-width: 960px; }
+.pj .heat .mh { font-size: 12px; font-weight: 600; color: var(--soft); text-align: center; padding-bottom: 6px; align-self: end; }
+.pj .heat .mh.now { color: #00592d; font-weight: 800; font-size: 13px; }
+.pj .heat .dest, .pj .heat .pc, .pj .heat .size { border-bottom: 1px solid #ececec; }
+.pj .heat .dest { font-size: 14.5px; font-weight: 650; padding-right: 8px; line-height: 1.2; display: flex; align-items: center; }
+.pj .heat .pc { height: 46px; display: flex; align-items: center; justify-content: center; }
+.pj .heat .pc svg { display: block; overflow: visible; }
+.pj .heat .size { display: flex; align-items: center; gap: 8px; padding-left: 10px; }
+.pj .heat .size div { height: 5px; border-radius: 3px; background: #41ab5d; flex: none; }
+.pj .heat .size span { font-size: 12.5px; font-weight: 650; color: var(--soft); white-space: nowrap; }
 .pj .heat .rowlink { display: contents; cursor: pointer; }
 .pj .heat .rowlink:hover .dest { color: var(--brand); }
-.pj .legend { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--soft); margin-top: 18px; }
+.pj .market { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
+.pj .market .fig { flex: 1 1 260px; padding: 14px 18px; border-radius: 12px; background: #f3f8f2; }
+.pj .market .fig b { display: block; font-size: 28px; font-weight: 800; color: #00592d; line-height: 1.1; }
+.pj .market .fig span { font-size: 14px; color: var(--soft); }
+.pj .legend { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--soft); margin: 4px 0 12px; }
 .pj .legend .ramp { width: 140px; height: 10px; border-radius: 5px; }
 .pj .route { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0;
   border-bottom: 1px solid var(--dash-border); font-size: 15px; cursor: pointer; }
@@ -40,32 +42,52 @@ const HEAT_CSS = `
 .pj .subtabs { margin: 4px 0 18px; }
 `;
 
-// Season calendar colours: 7 YlGn steps with boundaries at the quantiles of the cells shown
-// for the region, so the whole colour range is used; one scale for all rows, so bigger
-// destinations still look darker than smaller ones.
-function SeasonCalendar({ top, region, bounds }) {
+// Season calendar as a punch card.
+//  SIZE: circle area proportional to arrivals (radius = sqrt scale), one scale for all rows in the
+//        region's view, so sizes compare destinations. Europe and US each have their own scale.
+//        The largest circle in the view is 85% of the cell; a circle is never smaller than 20% of
+//        that radius (no pin dots); a month with no arrivals shows nothing.
+//  COLOUR: within each row only, quietest month = lightest green, busiest = darkest (5 steps).
+// Cells are at least 46 px wide and 46 px high, so the circle is drawn in pixels and the legend
+// circles below use exactly the same scale.
+const CELL = 46;
+const R_MAX = (CELL * 0.85) / 2;
+const R_MIN = R_MAX * 0.2;
+const radius = (v, vmax) => (v > 0 && vmax > 0 ? Math.max(R_MIN, R_MAX * Math.sqrt(v / vmax)) : 0);
+
+function SeasonCalendar({ top, region, vmax }) {
   const maxSize = Math.max(1, ...top.map((d) => d.year_arrivals));
   return (
     <div style={{ overflowX: "auto" }}>
       <div className="heat">
         <div />
         {MONTHS.map((m, i) => <div key={m} className={"mh" + (i + 1 === CURRENT_MONTH ? " now" : "")}>{m}</div>)}
-        <div className="mh" style={{ textAlign: "left", paddingLeft: 8 }}>Arrivals / year</div>
+        <div className="mh" style={{ textAlign: "left", paddingLeft: 10 }}>Arrivals / year</div>
         {top.map((d) => {
           const by = Object.fromEntries((d.by_month || []).map((m) => [m.month_num, m.typical_arrivals]));
           const vals = MONTHS.map((_, i) => by[i + 1] || 0);
-          const peak = vals.indexOf(Math.max(...vals));
+          const nz = vals.filter((v) => v > 0);
+          const lo = nz.length ? Math.min(...nz) : 0, hi = Math.max(0, ...vals);
           return (
             <div key={d.metro} className="rowlink" onClick={() => openDestination(filters, d.metro, region)}>
               <div className="dest" title={`${d.metro}, ${d.metro_country_or_state || ""}`}>{d.metro}</div>
-              {vals.map((v, i) => (
-                <div key={i} className={"cell" + (i === peak ? " peak" : "") + (i + 1 === CURRENT_MONTH ? " nowcol" : "")}
-                  style={{ background: YLGN[stepOf(v, bounds)] }}
-                  title={`${d.metro} · ${MONTHS_LONG[i]}: ${exact(v)} ${UNIT[region]} in a typical year${i === peak ? " · peak month" : ""}`} />
-              ))}
+              {vals.map((v, i) => {
+                const r = radius(v, vmax);
+                const tip = `${d.metro}, ${MONTHS_LONG[i]}: ${exact(v)} arrivals per year on average`;
+                return (
+                  <div key={i} className="pc" title={tip}>
+                    {r > 0 && (
+                      <svg width={CELL} height={CELL} viewBox={`0 0 ${CELL} ${CELL}`} aria-label={tip}>
+                        <circle cx={CELL / 2} cy={CELL / 2} r={r} fill={SEASON_GREENS[seasonStep(v, lo, hi)]}
+                          stroke={seasonStep(v, lo, hi) <= 1 ? "#7cbf78" : "none"} strokeWidth="1"><title>{tip}</title></circle>
+                      </svg>
+                    )}
+                  </div>
+                );
+              })}
               <div className="size" title={`${exact(d.year_arrivals)} ${UNIT[region]} in a typical year`}>
-                <div style={{ width: `${Math.max(4, 70 * d.year_arrivals / maxSize)}%` }} />
-                <span>{round(d.year_arrivals)}</span>
+                <div style={{ width: `${Math.max(3, 64 * d.year_arrivals / maxSize)}px` }} />
+                <span>{exact(d.year_arrivals)}</span>
               </div>
             </div>
           );
@@ -90,24 +112,39 @@ function BusiestNow({ rows, region }) {
   );
 }
 
-// Legend: the 7 steps with their boundaries (arrivals a month).
-function Legend({ bounds }) {
-  const label = (i) => i === 0 ? `< ${round(bounds[0])}` : i === 6 ? `${round(bounds[5])}+` : `${round(bounds[i - 1])}–${round(bounds[i])}`;
+// Round example values (1, 2 or 5 x 10^k) that fit the region's data, never above its biggest month.
+function niceBelow(x) {
+  const k = Math.pow(10, Math.floor(Math.log10(x)));
+  return [5, 2, 1].map((m) => m * k).find((n) => n <= x) || k;
+}
+function legendValues(vmax) {
+  if (!(vmax > 0)) return [];
+  const big = niceBelow(vmax * 0.9);
+  const mid = niceBelow(big / 4);
+  const small = niceBelow(big / 25);
+  return [...new Set([small, mid, big])];
+}
+
+// Size legend with three example circles (same scale as the chart) and the colour meaning.
+function Legend({ vmax }) {
+  const vals = legendValues(vmax);
   return (
     <div className="legend">
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-        <span style={{ marginRight: 6 }}>Arrivals a month</span>
-        {bounds.length === 6 && YLGN.map((c, i) => (
-          <span key={c} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: 8 }}>
-            <span style={{ width: 22, height: 14, borderRadius: 4, background: c, border: "1px solid rgba(0,0,0,.06)" }} />
-            <span style={{ fontSize: 12 }}>{label(i)}</span>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+        {vals.map((v) => (
+          <span key={v} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <svg width={CELL} height={CELL} viewBox={`0 0 ${CELL} ${CELL}`}>
+              <circle cx={CELL / 2} cy={CELL / 2} r={radius(v, vmax)} fill="none" stroke="#52ad5f" strokeWidth="1.5" />
+            </svg>
+            {exact(v)}
           </span>
         ))}
+        <span>arrivals in a month</span>
       </span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-        <span style={{ width: 18, height: 14, borderRadius: 4, boxShadow: "inset 0 0 0 3px var(--dash-fg)", background: YLGN[6] }} /> Peak month
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+        Quiet {SEASON_GREENS.map((c) => <span key={c} style={{ width: 12, height: 12, borderRadius: 6, background: c }} />)} busy (each destination's own months)
       </span>
-      <span>Each step holds about 1/7 of the cells shown · hover a cell for exact numbers · click a row for details</span>
+      <span>Hover a circle for the number · click a row for details</span>
     </div>
   );
 }
@@ -181,7 +218,11 @@ export default function Seasons({ givens }) {
   const rising = useQuery({ query: "rising", givens });
   const about = useQuery({ query: "about_rows", givens });
   const top = ((cal.rows || []).find((r) => r.region === region) || {}).top || [];
-  const bounds = quantileBounds(top.flatMap((d) => (d.by_month || []).map((m) => m.typical_arrivals)));
+  // one size scale per region view: the biggest month among the 15 rows shown
+  const vmax = Math.max(0, ...top.flatMap((d) => (d.by_month || []).map((m) => m.typical_arrivals || 0)));
+  const market = useQuery({ query: "market_size", givens });
+  const mk = Object.fromEntries((market.rows || []).map((r) => [r.region, r.flights_per_year]));
+  const thousands = (n) => (n == null ? "…" : (Math.round(n / 1000) * 1000).toLocaleString("en-US"));
   const tab = TABS.find((t) => t.id === clientTab) || TABS[0];
 
   return (
@@ -189,7 +230,12 @@ export default function Seasons({ givens }) {
       <style>{HEAT_CSS}</style>
       <div className="eyebrow">Private jet travel · Europe & US</div>
       <h1>Where private jets land, month by month</h1>
-      <p className="lede">Private jet arrivals at the 15 biggest leisure destinations. Darker = more arrivals.</p>
+      <p className="lede">Private jet arrivals at the 15 biggest leisure destinations, month by month.</p>
+      <div className="market">
+        <div className="fig"><b>{thousands(mk.US)}</b><span>United States: private jet flights per year</span></div>
+        <div className="fig"><b>{thousands(mk.Europe)}</b><span>Europe: private jet flights per year</span></div>
+      </div>
+      <p className="note" style={{ marginTop: 8 }}>Same source and method for both regions (adsb.lol, latest 12 months).</p>
 
       {/* 1. Season calendar */}
       <section style={{ marginTop: 40 }}>
@@ -200,9 +246,9 @@ export default function Seasons({ givens }) {
         <p className="explain">The 15 biggest leisure destinations in {REGION_NAME[region]}, and when each one peaks.</p>
         <div className="card">
           <BusiestNow rows={now.rows} region={region} />
-          <div style={{ height: 22 }} />
-          {cal.loading && !cal.rows ? <div className="skeleton" /> : <SeasonCalendar top={top} region={region} bounds={bounds} />}
-          <Legend bounds={bounds} />
+          <p className="explain" style={{ margin: "20px 0 10px" }}>Circle size = number of arrivals (compare destinations). Colour = each destination's own busy and quiet months.</p>
+          <Legend vmax={vmax} />
+          {cal.loading && !cal.rows ? <div className="skeleton" /> : <SeasonCalendar top={top} region={region} vmax={vmax} />}
           {region === "Europe" && (
             <p className="note">Lake Como has no airport of its own: its jets land at Milan or Lugano and are counted under those cities.</p>
           )}

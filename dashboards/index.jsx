@@ -1,5 +1,6 @@
 // Landing page: go straight to the Seasons page (the home page).
 import React from "react";
+import { About } from "../components/ui.jsx";
 
 export default function Landing({ dashboards }) {
   const seasons = (dashboards || []).find((d) => d.name === "seasons");
@@ -12,8 +13,9 @@ export default function Landing({ dashboards }) {
     }
   }, [seasons]);
   return (
-    <p style={{ fontFamily: "system-ui", padding: 24 }}>
+    <div style={{ fontFamily: "system-ui", padding: 24 }}>
       Opening <a href={seasons ? seasons.href : "#"}>Seasons</a>…
-    </p>
+      <About rows={null} />
+    </div>
   );
 }

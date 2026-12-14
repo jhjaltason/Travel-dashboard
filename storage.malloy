@@ -35,3 +35,5 @@ source: client_routes_file is duckdb.table('docs/data/v_client_routes.parquet')
 source: client_homes_file is duckdb.table('docs/data/v_client_homes.parquet')
 #" Latest month with data per source.
 source: about_file is duckdb.table('docs/data/v_about.parquet')
+#" Market size per region: adsb.lol private jet trips starting there over the latest 365 days.
+source: market_file is duckdb.table('docs/data/v_market.parquet')

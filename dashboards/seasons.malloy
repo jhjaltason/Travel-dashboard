@@ -100,3 +100,8 @@ query: routes_eu_us is client_routes -> {
   group_by: `rank`, origin_metro, destination_metro, typical_flights, peak_month
   order_by: `rank`
 }
+
+#" Market size: private jet trips a year starting in each region (adsb.lol, latest 365 days, one rule for both).
+query: market_size is market -> {
+  group_by: region, flights_per_year, first_day, last_day
+}
