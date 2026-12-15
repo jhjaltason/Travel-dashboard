@@ -19,6 +19,12 @@ const HEAT_CSS = `
 .pj .heat .size span { font-size: 12.5px; font-weight: 650; color: var(--soft); white-space: nowrap; }
 .pj .heat .rowlink { display: contents; cursor: pointer; }
 .pj .heat .rowlink:hover .dest { color: var(--brand); }
+/* Phones: the months scroll sideways inside the card, the destination names stay in view. */
+@media (max-width: 700px) {
+  .pj .heat { grid-template-columns: 112px repeat(12, 46px) 140px; min-width: 0; width: max-content; }
+  .pj .heat .dest, .pj .heat .corner { position: sticky; left: 0; z-index: 1; background: var(--dash-panel-bg); }
+  .pj .heat .dest { font-size: 13px; }
+}
 .pj .market { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
 .pj .market .fig { flex: 1 1 260px; padding: 14px 18px; border-radius: 12px; background: #f3f8f2; }
 .pj .market .fig b { display: block; font-size: 28px; font-weight: 800; color: #00592d; line-height: 1.1; }
@@ -60,7 +66,7 @@ function SeasonCalendar({ top, region, vmax }) {
   return (
     <div style={{ overflowX: "auto" }}>
       <div className="heat">
-        <div />
+        <div className="corner" />
         {MONTHS.map((m, i) => <div key={m} className={"mh" + (i + 1 === CURRENT_MONTH ? " now" : "")}>{m}</div>)}
         <div className="mh" style={{ textAlign: "left", paddingLeft: 10 }}>Arrivals / year</div>
         {top.map((d) => {
@@ -130,7 +136,7 @@ function Legend({ vmax }) {
   const vals = legendValues(vmax);
   return (
     <div className="legend">
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         {vals.map((v) => (
           <span key={v} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
             <svg width={CELL} height={CELL} viewBox={`0 0 ${CELL} ${CELL}`}>
@@ -142,7 +148,7 @@ function Legend({ vmax }) {
         <span>arrivals in a month</span>
       </span>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-        Quiet {SEASON_GREENS.map((c) => <span key={c} style={{ width: 12, height: 12, borderRadius: 6, background: c }} />)} busy (each destination's own months)
+        Quiet {SEASON_GREENS.map((c) => <span key={c} style={{ width: 12, height: 12, borderRadius: 6, background: c, flex: "none" }} />)} busy (each destination's own months)
       </span>
       <span>Hover a circle for the number · click a row for details</span>
     </div>

@@ -1,5 +1,6 @@
+:root{color-scheme:only light}
 :root{--bg:#fbfbfc;--fg:#16181d;--muted:#6b7280;--card:#fff;--line:#e4e6eb;--accent:#2a78d6}
-@media(prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e8eaed;--muted:#9aa1ac;--card:#1c1f25;--line:#2c3038;--accent:#4f9bff}}
+@media not all{:root{--bg:#14161a;--fg:#e8eaed;--muted:#9aa1ac;--card:#1c1f25;--line:#2c3038;--accent:#4f9bff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .index{max-width:760px;margin:0 auto;padding:48px 20px}
@@ -47,7 +48,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,B
 .dash-pick .kids.indent .leaf{margin-left:16px}
 .dash-pick .grp[data-open="1"] .kids{display:block}
 .dash-pick .empty{padding:6px 8px;color:#9aa1ac}
-@media (prefers-color-scheme:dark){
+@media not all{
   .dash-pick .panel{background:#0b0d11;color:#e6e8eb;border-color:#262b33}
   .dash-pick .filter{border-bottom-color:#1a1e25}
   .dash-pick .filter input{background:#14181e;color:#e6e8eb}

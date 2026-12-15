@@ -3105,7 +3105,7 @@ ${a.map(c=>`    ${c}`).join(`,
   --dash-radius: 8px;
   --dash-danger: #dc2626;
 }
-@media (prefers-color-scheme: dark) {
+@media not all {
   :root {
     --dash-bg: #0a0a0a;
     --dash-fg: #ededed;
@@ -3179,6 +3179,10 @@ have: ${Object.keys(Can).join(", ")}`);return r}},WIt=null;function yEs(){return
 .pj .tabs button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 650; padding: 8px 20px;
   border-radius: 999px; color: var(--soft); cursor: pointer; }
 .pj .tabs button.on { background: var(--dash-panel-bg); color: var(--dash-fg); box-shadow: 0 1px 4px rgba(0,0,0,.14); }
+@media (max-width: 600px) {
+  .pj .tabs { display: flex; flex-wrap: wrap; width: 100%; border-radius: 22px; }
+  .pj .tabs button { flex: 1 1 40%; padding: 8px 10px; }
+}
 .pj .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px;
   background: color-mix(in srgb, var(--brand) 11%, transparent); color: var(--dash-fg); font-size: 14px;
   font-weight: 650; cursor: pointer; border: 0; font-family: inherit; }
