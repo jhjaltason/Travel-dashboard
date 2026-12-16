@@ -89,7 +89,7 @@ function Calendar({ d }) {
           const step = seasonStep(v, lo, hi);
           return (
             <div key={i} className="m" style={{ background: v > 0 ? SEASON_GREENS[step] : "transparent", color: v > 0 ? seasonInk(step) : "var(--soft)" }}
-              title={`${d.metro}, ${MONTHS_LONG[i]}: ${exact(v)} arrivals per year on average`}>
+              title={`${d.metro}, about ${exact(v)} arrivals in a typical ${MONTHS_LONG[i]}`}>
               <span style={{ fontSize: 14, fontWeight: 700, opacity: 1 }}>{exact(v)}</span>
             </div>
           );
@@ -99,7 +99,6 @@ function Calendar({ d }) {
         <span>{exact(lo)}</span>
         <span style={{ display: "inline-flex", gap: 2 }}>{SEASON_GREENS.map((c) => <span key={c} style={{ width: 20, height: 12, background: c, borderRadius: 3 }} />)}</span>
         <span>{exact(hi)} arrivals</span>
-        <span style={{ marginLeft: 8 }}>Colours compare months within this destination.</span>
       </div>
     </>
   );
@@ -125,7 +124,7 @@ function Overview({ givens, onPick }) {
         onChange={(e) => setText(e.target.value)} aria-label="Search destinations" />
       {!rows && <div className="skeleton" />}
       {rows && !list.length && <p className="quiet">No destination matches “{text}”.</p>}
-      <p className="note" style={{ marginTop: 0 }}>Destinations with fewer than 100 private jet arrivals a year in our data are not shown.</p>
+      <p className="note" style={{ marginTop: 0 }}>Destinations with fewer than 100 private jet arrivals a year are not shown.</p>
       {groups.map((g) => (
         <div key={g} className="group">
           <h3>{g}</h3>
@@ -161,11 +160,11 @@ function OriginDetails({ givens, name, region }) {
         <div className="card">
           <h3>Where its jets come from</h3>
           {!o.rows ? <div className="skeleton" /> : o.rows.length ? <Bars format={exact} labelWidth={170}
-            items={o.rows.map((x) => ({ label: x.origin_country || "Unknown", value: x.typical_flights }))} /> : <div className="quiet">Not enough flights to show: each item needs at least 5 flights a year besides its busiest jet.</div>}
+            items={o.rows.map((x) => ({ label: x.origin_country || "Unknown", value: x.typical_flights }))} /> : <div className="quiet">There are too few flights to show a reliable picture.</div>}
         </div>
         <div className="card">
           <h3>Top routes</h3>
-          {r.rows && !r.rows.length && <div className="quiet">Not enough flights to show: each item needs at least 5 flights a year besides its busiest jet.</div>}
+          {r.rows && !r.rows.length && <div className="quiet">There are too few flights to show a reliable picture.</div>}
           {(r.rows || []).map((x) => (
             <div key={x.origin_metro} className="route">
               <span>{x.origin_metro} → <b>{name}</b></span>
@@ -174,9 +173,7 @@ function OriginDetails({ givens, name, region }) {
           ))}
         </div>
       </div>
-      <p className="note">{region === "US"
-        ? "Flights per year over the latest 12 months, by state of the departure airport, from adsb.lol flight tracks (the arrivals calendar above is FAA data)."
-        : "Flights per year (2022–2025 average) by country of the departure airport, from EUROCONTROL data."} Refuelling stops are left out; based on flights with a known departure airport ({share == null ? "…" : Math.round(share * 100) + "% here"}).</p>
+      {share != null && <p className="note">Based on the {Math.round(share * 100)}% of flights here with a known departure airport.</p>}
     </section>
   );
 }
@@ -196,7 +193,7 @@ export default function Destination({ givens }) {
     <Page>
       <style>{CSS}</style>
       <div className="spread">
-        <button className="back" onClick={() => go("seasons")}>← All destinations</button>
+        <button className="back" onClick={() => go("seasons")}>← Season calendar</button>
         <Picker givens={givens} metro={metro} region={region} onPick={pick} />
       </div>
 
@@ -204,7 +201,7 @@ export default function Destination({ givens }) {
         {d ? `${d.kind === "leisure" ? "Leisure" : "Business"} destination · ${d.metro_country_or_state || ""} · ${REGION_NAME[d.region]}` : "Destination"}
       </div>
       <h1>{metro || "Choose a destination"}</h1>
-      {!metro && <p className="lede">Pick a destination below, search for one, or use the list at the top right.</p>}
+      {!metro && <p className="lede">Search for a destination or pick one from the list.</p>}
       {d && (
         <p className="lede">
           About <b>{round(d.year_arrivals)}</b> {UNIT[d.region]} a year
@@ -219,7 +216,7 @@ export default function Destination({ givens }) {
         <>
           <section style={{ marginTop: 40 }}>
             <h2>When it is busy</h2>
-            <p className="explain">Arrivals in a typical year. Darker = busier month for this destination.</p>
+            <p className="explain">Average arrivals in each month, with darker colours for busier months.</p>
             <Calendar d={d} />
           </section>
           <WhenVisible height={320}><OriginDetails givens={givens} name={d.metro} region={d.region} /></WhenVisible>

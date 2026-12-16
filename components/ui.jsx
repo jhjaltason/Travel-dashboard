@@ -163,20 +163,18 @@ export function Tabs({ value, onChange, options }) {
 }
 
 // ── horizontal bars ─────────────────────────────────────────────────
-export function Bars({ items, format = round, color = BRAND, onPick, labelWidth = 200 }) {
-  const max = Math.max(1e-9, ...items.map((i) => i.value));
+export function Bars({ items, format = round, color = BRAND, onPick, labelWidth = 200, scaleMax }) {
+  // scaleMax: the value of a full-length bar, to share one scale between lists
+  const max = scaleMax || Math.max(1e-9, ...items.map((i) => i.value));
   return (
     <div style={{ display: "grid", gap: 11 }}>
       {items.map((it) => (
         <div key={it.label} className={onPick ? "click" : ""} onClick={() => onPick && onPick(it)}
           title={it.title || ""}
-          style={{ display: "grid", gridTemplateColumns: `${labelWidth}px 1fr`, alignItems: "center", gap: 12 }}>
+          style={{ display: "grid", gridTemplateColumns: `min(${labelWidth}px, 44%) minmax(0, 1fr) 48px`, alignItems: "center", gap: 10 }}>
           <div className="name" style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.25 }}>{it.label}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div style={{ height: 14, width: `${Math.max(2, 100 * it.value / max)}%`, maxWidth: "calc(100% - 56px)",
-              background: color, borderRadius: 7 }} />
-            <span style={{ fontSize: 13, fontWeight: 700, color: "var(--soft)", whiteSpace: "nowrap" }}>{format(it.value)}</span>
-          </div>
+          <div className="bar" style={{ height: 14, width: `${100 * it.value / max}%`, minWidth: 2, background: color, borderRadius: 4 }} />
+          <span style={{ fontSize: 13, fontWeight: 700, color: "var(--soft)", whiteSpace: "nowrap", textAlign: "right" }}>{format(it.value)}</span>
         </div>
       ))}
     </div>
@@ -269,13 +267,14 @@ export function About({ rows }) {
       <div>
         Data: OPDI flight data ({a("https://www.opdi.aero/", "EUROCONTROL")}), {a("https://aspm.faa.gov/tfms/sys/Main.asp", "FAA TFMSC")},{" "}
         {a("https://adsb.lol/", "adsb.lol")} ({a("https://opendatacommons.org/licenses/odbl/1-0/", "Open Database License, ODbL")}),{" "}
-        {a("https://ourairports.com/data/", "OurAirports")}. Updated daily.
+        {a("https://ourairports.com/data/", "OurAirports")}.
       </div>
       {rows && rows.length ? (
         <div style={{ marginTop: 4 }}>
-          Latest data: Europe (OPDI) {monthLabel(latest.Europe) || "…"} · US (FAA) {monthLabel(latest.US) || "…"} · adsb.lol {monthLabel(latest.adsb) || "…"}.
-          Typical year = 2022–2025 average (OPDI, FAA) or latest 12 months (adsb.lol). Refuelling stops left out.
-          The adsb.lol flight data is made available under the ODbL; derived tables on this site are shared under the same license.
+          Latest data: Europe {monthLabel(latest.Europe) || "…"} · US {monthLabel(latest.US) || "…"} · flight tracks (adsb.lol) {monthLabel(latest.adsb) || "…"}.
+          {" "}A typical year is the 2022–2025 average; routes and maps that include the US cover the latest 12 months.
+          Refuelling stops are left out, except in the US arrival counts.
+          The adsb.lol data, and the tables on this site made from it, are shared under the ODbL.
         </div>
       ) : null}
     </div>
